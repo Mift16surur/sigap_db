@@ -109,9 +109,9 @@ export function PatientRegistrationView({
   const [deleteSubmitting, setDeleteSubmitting] = useState<boolean>(false);
 
   // FORMULIR PENDAFTARAN PASIEN MASUK STATE
-  // 1. Pilih Pasien dari Master Pasien
+  // 1. Pilih Pasien dari Master Pasien (kosong secara default kecuali dari preselectedPatientId)
   const [selectedPatientId, setSelectedPatientId] = useState<string>(
-    preselectedPatientId || (db.patients[0]?.patient_id ?? "")
+    preselectedPatientId || ""
   );
 
   // Update selectedPatientId jika props preselectedPatientId berubah
@@ -124,14 +124,14 @@ export function PatientRegistrationView({
 
   // Pasien terpilih dari master
   const selectedPatient = useMemo(
-    () => db.patients.find((p) => p.patient_id === selectedPatientId) || db.patients[0],
+    () => db.patients.find((p) => p.patient_id === selectedPatientId),
     [db.patients, selectedPatientId]
   );
 
   // 2. Data Masuk Dari Mana & Rujukan Dari Mana (Inti Pendaftaran)
-  const [unitMasuk, setUnitMasuk] = useState<string>("unit-igd-ponek");
+  const [unitMasuk, setUnitMasuk] = useState<string>("");
   const [asalRujukan, setAsalRujukan] = useState<string>("Rujukan Puskesmas");
-  const [namaFaskesPerujuk, setNamaFaskesPerujuk] = useState<string>("Puskesmas Banyumas");
+  const [namaFaskesPerujuk, setNamaFaskesPerujuk] = useState<string>("");
   const [nomorSuratRujukan, setNomorSuratRujukan] = useState<string>("");
   const [diagnosaRujukan, setDiagnosaRujukan] = useState<string>("");
   const [penjamin, setPenjamin] = useState<string>("BPJS Kesehatan (PBI)");
@@ -143,8 +143,8 @@ export function PatientRegistrationView({
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>("usr-dokter");
   const [doctorNameManual, setDoctorNameManual] = useState<string>("dr. Hepta, Sp.OG");
   const [selectedMidwifeId, setSelectedMidwifeId] = useState<string>("usr-bidan");
-  const [midwifeNameManual, setMidwifeNameManual] = useState<string>("bd. Hasta (Bidan Jaga)");
-  const [keluhanUtama, setKeluhanUtama] = useState<string>("Kenceng-kenceng teratur dan nyeri perut bagian bawah.");
+  const [midwifeNameManual, setMidwifeNameManual] = useState<string>("");
+  const [keluhanUtama, setKeluhanUtama] = useState<string>("");
   const [selectedComplaintTemplate, setSelectedComplaintTemplate] = useState<string>("");
 
   // Template Keluhan Utama untuk Dropdown
@@ -163,27 +163,57 @@ export function PatientRegistrationView({
 
   // 3. Data Obstetri, Kehamilan Awal & Antropometri (BB, TB, IMT Otomatis)
   const [jenisAdmisi, setJenisAdmisi] = useState<AdmissionType>("ADM_INPARTU");
-  const [usiaKehamilanMinggu, setUsiaKehamilanMinggu] = useState<number | string>(38);
-  const [usiaKehamilanHari, setUsiaKehamilanHari] = useState<number | string>(0);
-  const [beratBadanKg, setBeratBadanKg] = useState<number | string>(60);
-  const [tinggiBadanCm, setTinggiBadanCm] = useState<number | string>(158);
-  const [gravida, setGravida] = useState<number | string>(1);
-  const [para, setPara] = useState<number | string>(0);
-  const [abortus, setAbortus] = useState<number | string>(0);
-  const [livingChildren, setLivingChildren] = useState<number | string>(0);
-  const [riwayatScJumlah, setRiwayatScJumlah] = useState<number | string>(0);
+  const [usiaKehamilanMinggu, setUsiaKehamilanMinggu] = useState<number | string>("");
+  const [usiaKehamilanHari, setUsiaKehamilanHari] = useState<number | string>("");
+  const [beratBadanKg, setBeratBadanKg] = useState<number | string>("");
+  const [tinggiBadanCm, setTinggiBadanCm] = useState<number | string>("");
+  const [gravida, setGravida] = useState<number | string>("");
+  const [para, setPara] = useState<number | string>("");
+  const [abortus, setAbortus] = useState<number | string>("");
+  const [livingChildren, setLivingChildren] = useState<number | string>("");
+  const [riwayatScJumlah, setRiwayatScJumlah] = useState<number | string>("");
+
+  // Reset seluruh formulir ke kondisi kosong
+  function resetRegistrationForm() {
+    setSelectedPatientId("");
+    setUnitMasuk("");
+    setNamaFaskesPerujuk("");
+    setNomorSuratRujukan("");
+    setDiagnosaRujukan("");
+    setMidwifeNameManual("");
+    setKeluhanUtama("");
+    setSelectedComplaintTemplate("");
+    setUsiaKehamilanMinggu("");
+    setUsiaKehamilanHari("");
+    setBeratBadanKg("");
+    setTinggiBadanCm("");
+    setGravida("");
+    setPara("");
+    setAbortus("");
+    setLivingChildren("");
+    setRiwayatScJumlah("");
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    setWaktuMasuk(d.toISOString().slice(0, 16));
+  }
 
   // Perhitungan IMT Otomatis: BB (kg) / ((TB (cm) / 100) ^ 2)
   const calculatedImt = useMemo(() => {
     const bb = Number(beratBadanKg);
     const tb = Number(tinggiBadanCm);
-    if (!bb || !tb || tb <= 0) return 24.0;
+    if (!bb || !tb || tb <= 0) return 0;
     const tbMeter = tb / 100;
     const imt = bb / (tbMeter * tbMeter);
     return Math.round(imt * 10) / 10;
   }, [beratBadanKg, tinggiBadanCm]);
 
   const imtCategory = useMemo(() => {
+    if (calculatedImt <= 0) {
+      return {
+        label: "Belum dihitung",
+        badgeColor: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300",
+      };
+    }
     if (calculatedImt < 18.5) {
       return {
         label: "Underweight (< 18.5)",
@@ -257,6 +287,10 @@ export function PatientRegistrationView({
       setErrorMsg("Pilih pasien dari Master Pasien terlebih dahulu.");
       return;
     }
+    if (!unitMasuk) {
+      setErrorMsg("Pilih unit penerima (Masuk Dari Mana?) terlebih dahulu.");
+      return;
+    }
 
     setErrorMsg(null);
     setFeedbackMsg(null);
@@ -309,6 +343,7 @@ export function PatientRegistrationView({
         `Pasien "${selectedPatient.full_name}" (${selectedPatient.mrn}) berhasil didaftarkan ke ${unitObj?.name || "Unit Pelayanan"} [No. Admisi: ${res.admission.admission_code}].`
       );
 
+      resetRegistrationForm();
       await onRefresh();
 
       if (proceedToScreening && onProceedToScreening) {
@@ -705,6 +740,7 @@ export function PatientRegistrationView({
                   onChange={(e) => setSelectedPatientId(e.target.value)}
                   className="w-full py-2 px-3 rounded-xl border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#0c183a] text-xs font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 >
+                  <option value="">-- Pilih Pasien dari Master Pasien --</option>
                   {db.patients.map((pat) => (
                     <option key={pat.patient_id} value={pat.patient_id}>
                       {pat.full_name}
@@ -753,8 +789,10 @@ export function PatientRegistrationView({
                   <select
                     value={unitMasuk}
                     onChange={(e) => setUnitMasuk(e.target.value)}
+                    required
                     className="w-full py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 font-bold text-slate-900 dark:text-white"
                   >
+                    <option value="">-- Pilih Unit Penerima --</option>
                     <option value="unit-igd-ponek">IGD</option>
                     <option value="unit-poli">Rawat Jalan (Rajal)</option>
                   </select>
@@ -941,7 +979,7 @@ export function PatientRegistrationView({
                       <input
                         type="text"
                         readOnly
-                        value={`${calculatedImt} kg/m²`}
+                        value={calculatedImt > 0 ? `${calculatedImt} kg/m²` : "-"}
                         className="w-full py-2 px-3 rounded-xl border-2 border-blue-400 dark:border-blue-600 bg-white dark:bg-[#0c183a] font-black text-center text-blue-950 dark:text-blue-100 cursor-not-allowed text-sm shadow-xs"
                       />
                     </div>
@@ -1010,10 +1048,7 @@ export function PatientRegistrationView({
             <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
-                onClick={() => {
-                  setKeluhanUtama("");
-                  setNomorSuratRujukan("");
-                }}
+                onClick={resetRegistrationForm}
                 className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-50 transition-colors text-xs"
               >
                 Reset Formulir
