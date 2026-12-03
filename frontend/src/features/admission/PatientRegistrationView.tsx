@@ -599,7 +599,7 @@ export function PatientRegistrationView({
         <div className="rounded-2xl border-2 border-rose-200/90 dark:border-rose-900/80 bg-white dark:bg-[#0c183a] p-3.5 shadow-[0_4px_20px_rgba(220,50,100,0.06)] flex items-center justify-between">
           <div>
             <div className="text-[11px] font-black text-rose-600 dark:text-rose-400 uppercase tracking-wider">
-              Pasien Masuk VK IGD
+              Pasien dari IGD
             </div>
             <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
               {vkIgdCount}
@@ -616,7 +616,7 @@ export function PatientRegistrationView({
         <div className="rounded-2xl border-2 border-indigo-200/90 dark:border-indigo-900/80 bg-white dark:bg-[#0c183a] p-3.5 shadow-[0_4px_20px_rgba(90,60,200,0.06)] flex items-center justify-between">
           <div>
             <div className="text-[11px] font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-wider">
-              Pasien dari Poli
+              Pasien dari Rawat Jalan
             </div>
             <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
               {poliCount}
