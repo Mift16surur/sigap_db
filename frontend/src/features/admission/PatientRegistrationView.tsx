@@ -588,7 +588,7 @@ export function PatientRegistrationView({
               {totalAdmCount}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 font-medium">
-              Riwayat admisi pasien masuk RS
+              Riwayat admisi pasien masuk 
             </div>
           </div>
           <div className="h-10 w-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
@@ -1083,11 +1083,9 @@ export function PatientRegistrationView({
           <div>
             <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
               <ClipboardPlus className="h-4 w-4 text-blue-600" />
-              Daftar Pendaftaran Pasien Masuk RS ({filteredAdmissions.length} Kunjungan)
+              Daftar Pasien Masuk  ({filteredAdmissions.length} Kunjungan)
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Menampilkan riwayat pendaftaran kedatangan pasien, unit penerima (IGD / Rajal), diagnosa, dan status skrining klinis.
-            </p>
+            
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -1350,7 +1348,7 @@ export function PatientRegistrationView({
                             )}
 
                             {/* TOMBOL MONITORING & SBAR */}
-                            {onProceedToMonitoring && (
+                            {/* {onProceedToMonitoring && (
                               <button
                                 type="button"
                                 onClick={() => onProceedToMonitoring(adm.admission_id)}
@@ -1360,7 +1358,7 @@ export function PatientRegistrationView({
                                 <Activity className="h-3.5 w-3.5" />
                                 <span className="hidden sm:inline">Monitoring</span>
                               </button>
-                            )}
+                            )} */}
 
                             {/* TOMBOL EDIT ADMISI */}
                             <button
