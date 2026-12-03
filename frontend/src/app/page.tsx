@@ -63,7 +63,7 @@ export default function SigapApplicationPage() {
 
   const [activeNav, setActiveNav] = useState<NavSection>("DASHBOARD");
   const [selectedAdmissionId, setSelectedAdmissionId] =
-    useState<string>("adm-2026-001");
+    useState<string>("");
   const [preselectedPatientIdForAdm, setPreselectedPatientIdForAdm] =
     useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string>("usr-admin");
@@ -506,8 +506,8 @@ export default function SigapApplicationPage() {
             activeNav === "PE_SCREENING" ||
             activeNav === "HPP_SCREENING") && (
             <UnifiedClinicalScreeningView
-              key={`unified-screening-${selectedAdmission?.admission_id || "default"}-${activeNav}`}
-              initialAdmissionId={selectedAdmission?.admission_id}
+              key={`unified-screening-${selectedAdmissionId || "default"}-${activeNav}`}
+              initialAdmissionId={selectedAdmissionId || undefined}
               initialInstrument={activeNav === "HPP_SCREENING" ? "HPP" : "PE"}
               db={db}
               activeProtocol={activeProtocol}

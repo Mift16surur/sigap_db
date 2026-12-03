@@ -213,17 +213,35 @@ export function UnifiedClinicalScreeningView({
 
   // 2. State Filter & Pencarian Daftar Pasien (Kolom Kiri)
   const [searchQuery, setSearchQuery] = useState("");
-  const [patientTypeFilter, setPatientTypeFilter] = useState<"ALL" | "RANAP" | "RAJAL">("ALL");
+  const [patientTypeFilter, setPatientTypeFilter] = useState<"ALL" | "IGD" | "RAJAL">("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 5;
 
-  // 3. Pasien / Admisi Terpilih (Hanya Pasien Aktif / Belum Pulang)
+  const isRajalAdmission = (adm: {
+    unit_id?: string;
+    unit?: { name?: string };
+    unit_name?: string;
+    asal_rujukan?: string;
+  }) => {
+    const unitName = (adm.unit?.name || adm.unit_name || "").toLowerCase();
+    const asal = (adm.asal_rujukan || "").toLowerCase();
+    return (
+      adm.unit_id === "unit-poli" ||
+      unitName.includes("poli") ||
+      unitName.includes("rajal") ||
+      unitName.includes("rawat jalan") ||
+      asal.includes("poli") ||
+      asal.includes("rajal") ||
+      asal.includes("rawat jalan")
+    );
+  };
+
+  // 3. Pasien / Admisi Terpilih (Kosong sebelum diklik, kecuali diarahkan langsung dengan initialAdmissionId)
   const [selectedAdmId, setSelectedAdmId] = useState<string>(() => {
     if (initialAdmissionId && db.admissions.some((a) => a.admission_id === initialAdmissionId && a.status !== "CLOSED")) {
       return initialAdmissionId;
     }
-    const firstActive = db.admissions.find((a) => a.status === "ACTIVE") || db.admissions.find((a) => a.status !== "CLOSED");
-    return firstActive?.admission_id || "";
+    return "";
   });
 
   useEffect(() => {
@@ -273,10 +291,10 @@ export function UnifiedClinicalScreeningView({
         adm.patient?.mrn?.toLowerCase().includes(q) ||
         adm.admission_code?.toLowerCase().includes(q);
 
-      const isRanap = adm.jenis_admisi === "ADM_INPARTU" || adm.jenis_admisi === "RUJUKAN_EMERGENSI";
+      const isRajal = isRajalAdmission(adm);
       let matchType = true;
-      if (patientTypeFilter === "RANAP") matchType = isRanap;
-      if (patientTypeFilter === "RAJAL") matchType = !isRanap;
+      if (patientTypeFilter === "IGD") matchType = !isRajal;
+      if (patientTypeFilter === "RAJAL") matchType = isRajal;
 
       return matchSearch && matchType;
     });
@@ -290,11 +308,11 @@ export function UnifiedClinicalScreeningView({
     return filteredAdmissions.slice(start, start + pageSize);
   }, [filteredAdmissions, currentPage, pageSize]);
 
-  // Selected Admission Object (Harus dari antrean aktif)
+  // Selected Admission Object (Harus dari antrean aktif yang diklik)
   const currentAdmission = useMemo(() => {
+    if (!selectedAdmId) return null;
     return (
       activeAdmissions.find((a) => a.admission_id === selectedAdmId) ||
-      activeAdmissions[0] ||
       null
     );
   }, [activeAdmissions, selectedAdmId]);
@@ -731,7 +749,12 @@ export function UnifiedClinicalScreeningView({
       });
     });
 
-    if (domainHasHigh) {
+    const minModForHigh =
+      activeInstrument === "HPP"
+        ? activeProtocol?.hpp_config?.min_moderate_risk_4t_for_high ?? 2
+        : activeProtocol?.pe_config?.min_moderate_risk_factors_for_high ?? 2;
+
+    if (domainHasHigh || domainModCount >= minModForHigh) {
       return "HIGH";
     }
     if (domainModCount >= 1) {
@@ -1400,18 +1423,18 @@ export function UnifiedClinicalScreeningView({
             <button
               type="button"
               onClick={() => {
-                setPatientTypeFilter("RANAP");
+                setPatientTypeFilter("IGD");
                 setCurrentPage(1);
               }}
               className={`py-1 rounded-lg text-center transition-all duration-200 active:scale-95 cursor-pointer ${
-                patientTypeFilter === "RANAP"
+                patientTypeFilter === "IGD"
                   ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-bold"
                   : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 hover:text-blue-600"
               }`}
             >
-              Ranap{" "}
+              IGD{" "}
               <span className="opacity-75 text-[10px]">
-                ({activeAdmissions.filter((a) => a.jenis_admisi === "ADM_INPARTU" || a.jenis_admisi === "RUJUKAN_EMERGENSI").length})
+                ({activeAdmissions.filter((a) => !isRajalAdmission(a)).length})
               </span>
             </button>
             <button
@@ -1428,7 +1451,7 @@ export function UnifiedClinicalScreeningView({
             >
               Rajal{" "}
               <span className="opacity-75 text-[10px]">
-                ({activeAdmissions.filter((a) => a.jenis_admisi !== "ADM_INPARTU" && a.jenis_admisi !== "RUJUKAN_EMERGENSI").length})
+                ({activeAdmissions.filter((a) => isRajalAdmission(a)).length})
               </span>
             </button>
           </div>
@@ -1446,11 +1469,23 @@ export function UnifiedClinicalScreeningView({
           ) : (
             paginatedAdmissions.map((adm) => {
               const isSelected = adm.admission_id === currentAdmission?.admission_id;
-              const isRanap = adm.jenis_admisi === "ADM_INPARTU" || adm.jenis_admisi === "RUJUKAN_EMERGENSI";
+              const isRajal = isRajalAdmission(adm);
               const patientName = adm.patient?.full_name || "Pasien";
               const initial = patientName.charAt(0).toUpperCase();
 
-              // Status Skrining Terakhir Pasien
+              // Status Skrining PE & HPP Pasien
+              const hasPeScreened = Boolean(
+                adm.latest_pe_result?.category ||
+                  (adm.pe_screening &&
+                    (adm.pe_screening.status === "COMPLETED" ||
+                      adm.pe_screening.status === "NEEDS_REVIEW"))
+              );
+              const hasHppScreened = Boolean(
+                adm.latest_hpp_result?.category ||
+                  (adm.hpp_screening &&
+                    (adm.hpp_screening.status === "COMPLETED" ||
+                      adm.hpp_screening.status === "NEEDS_REVIEW"))
+              );
               const scrResult = activeInstrument === "HPP" ? adm.latest_hpp_result : adm.latest_pe_result;
               const hasScreening = !!scrResult;
               const riskTier = scrResult?.category;
@@ -1507,44 +1542,82 @@ export function UnifiedClinicalScreeningView({
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         Pasien Dari:{" "}
                         <span className="font-medium text-slate-700 dark:text-slate-300">
-                          {adm.unit?.name || "VK IGD"}
+                          {isRajal ? "Rawat Jalan" : "IGD"}
                         </span>
                       </div>
 
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Status Pasien:{" "}
-                        <span className="text-blue-600 dark:text-blue-400 font-semibold">
-                          {isRanap ? "Rawat Inap (Ranap)" : "Rawat Jalan (Rajal)"}
-                        </span>
-                      </div>
-
-                      {/* Badge Hasil Skrining */}
-                      <div className="mt-2 flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800/60">
-                        {hasScreening ? (
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wide ${
-                                riskTier === "HIGH"
-                                  ? "bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200"
-                                  : riskTier === "MODERATE"
-                                  ? "bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200"
-                                  : "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200"
-                              }`}
-                            >
-                              RISIKO {riskTier === "HIGH" ? "TINGGI" : riskTier === "MODERATE" ? "MEDIUM" : "RENDAH"}
-                            </span>
-                            <span className="text-[10px] text-slate-400">
-                              {new Date(scrResult.calculated_at).toLocaleDateString("id-ID", {
-                                day: "numeric",
-                                month: "short",
+                      {/* Badge Hasil Skrining PE & HPP Sekaligus + Ikon PE / HPP */}
+                      <div className="mt-2 flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800/60">
+                        {adm.latest_pe_result || adm.latest_hpp_result ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {[
+                              { label: "PE", res: adm.latest_pe_result },
+                              { label: "HPP", res: adm.latest_hpp_result },
+                            ]
+                              .filter((item) => Boolean(item.res))
+                              .map((item) => {
+                                const cat = item.res!.category;
+                                const badgeClass =
+                                  cat === "HIGH"
+                                    ? "bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200"
+                                    : cat === "MODERATE"
+                                    ? "bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200"
+                                    : "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200";
+                                const riskText =
+                                  cat === "HIGH" ? "TINGGI" : cat === "MODERATE" ? "SEDANG" : "RENDAH";
+                                return (
+                                  <span
+                                    key={item.label}
+                                    className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wide ${badgeClass}`}
+                                  >
+                                    {item.label}: {riskText}
+                                  </span>
+                                );
                               })}
-                            </span>
+                            {!(adm.latest_pe_result && adm.latest_hpp_result) && (
+                              <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                                <Activity className="h-3 w-3" />
+                                Sedang diskrining
+                              </span>
+                            )}
                           </div>
+                        ) : hasPeScreened || hasHppScreened ? (
+                          <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                            <Activity className="h-3 w-3" />
+                            Sedang diskrining
+                          </span>
                         ) : (
                           <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400 flex items-center gap-1">
                             <Clock className="h-3 w-3" />
                             Belum diskrining kunjungan ini
                           </span>
+                        )}
+
+                        {(hasPeScreened || hasHppScreened) && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            {hasPeScreened && (
+                              <span
+                                title="Sudah Skrining PE"
+                                className="relative group/pe inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
+                              >
+                                <HeartPulse className="h-3.5 w-3.5" />
+                                <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 hidden group-hover/pe:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white shadow-md z-20">
+                                  Sudah Skrining PE
+                                </span>
+                              </span>
+                            )}
+                            {hasHppScreened && (
+                              <span
+                                title="Sudah Skrining HPP"
+                                className="relative group/hpp inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800"
+                              >
+                                <Droplets className="h-3.5 w-3.5" />
+                                <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 hidden group-hover/hpp:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white shadow-md z-20">
+                                  Sudah Skrining HPP
+                                </span>
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -1670,7 +1743,7 @@ export function UnifiedClinicalScreeningView({
                       {currentAdmission.patient?.tanggal_lahir || "-"})
                     </span>
                     <span>•</span>
-                    <span>
+                    {/* <span>
                       Status:{" "}
                       <strong className="text-slate-700 dark:text-slate-300">
                         {currentAdmission.jenis_admisi === "ADM_INPARTU" ||
@@ -1678,12 +1751,12 @@ export function UnifiedClinicalScreeningView({
                           ? "Rawat Inap (Ranap)"
                           : "Rawat Jalan (Rajal)"}
                       </strong>
-                    </span>
+                    </span> */}
                     <span>•</span>
                     <span>
                       Pasien Dari:{" "}
                       <strong className="text-slate-700 dark:text-slate-300">
-                        {currentAdmission.unit?.name || "VK IGD"}
+                        {isRajalAdmission(currentAdmission) ? "Rawat Jalan" : "IGD"}
                       </strong>
                     </span>
                   </div>
@@ -1701,21 +1774,21 @@ export function UnifiedClinicalScreeningView({
                   <RotateCcw className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                   <span>Skrining Ulang</span>
                 </button>
-                <button
+                {/* <button
                   type="button"
                   onClick={() => setShowStatusModal(true)}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition-colors cursor-pointer"
                 >
                   <ArrowRightLeft className="h-3.5 w-3.5 text-slate-500" />
                   <span>Ubah Status Rawat</span>
-                </button>
+                </button> */}
                 <button
                   type="button"
                   onClick={() => setShowDischargeModal(true)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
                 >
                   <CheckCheck className="h-3.5 w-3.5 text-white" />
-                  <span>Selesai / Pulang</span>
+                  <span>Selesai</span>
                 </button>
               </div>
             </div>
@@ -1801,44 +1874,49 @@ export function UnifiedClinicalScreeningView({
             </div>
 
             {/* Workflow Alur Skrining Banner */}
-            {!isPeScreeningCompleted ? (
-              <div className="rounded-xl border-2 border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-950 dark:text-amber-200 shadow-2xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-7 w-7 rounded-lg bg-amber-500 text-white flex items-center justify-center font-black text-xs shrink-0">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="font-black text-amber-900 dark:text-amber-100 flex items-center gap-2">
-                      <span>Alur Skrining Klinis: Tahap 1 Wajib (Skrining Risiko PE)</span>
-                      <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 text-[10px] font-extrabold uppercase">
-                        HPP Terkunci
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
-                      Selesaikan dan simpan <strong>Skrining Risiko PE</strong> di bawah ini terlebih dahulu. Berdasarkan pedoman klinis (Tabel 2 &amp; 3), diagnosis Preeklamsia menjadi penentu utama risiko HPP dan memicu kontraindikasi mutlak Metilergometrin.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : (
+            {isPeScreeningCompleted && (() => {
+              const getBannerTheme = (cat?: string) => {
+                if (cat === "HIGH") {
+                  return {
+                    box: "border-rose-200 dark:border-rose-800 bg-rose-50/80 dark:bg-rose-950/40 text-rose-950 dark:text-rose-200",
+                    icon: "bg-rose-600 text-white",
+                    title: "text-rose-900 dark:text-rose-100",
+                    sub: "text-rose-700 dark:text-rose-300",
+                    label: "TINGGI",
+                  };
+                }
+                if (cat === "MODERATE") {
+                  return {
+                    box: "border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 text-amber-950 dark:text-amber-200",
+                    icon: "bg-amber-500 text-white",
+                    title: "text-amber-900 dark:text-amber-100",
+                    sub: "text-amber-700 dark:text-amber-300",
+                    label: "SEDANG",
+                  };
+                }
+                return {
+                  box: "border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-200",
+                  icon: "bg-emerald-600 text-white",
+                  title: "text-emerald-900 dark:text-emerald-100",
+                  sub: "text-emerald-700 dark:text-emerald-300",
+                  label: "RENDAH",
+                };
+              };
+              const peTheme = getBannerTheme(currentAdmission?.latest_pe_result?.category);
+              const hppTheme = getBannerTheme(currentAdmission?.latest_hpp_result?.category);
+              return (
               <div className="space-y-2.5">
                 {/* 1. Notif Skrining Risiko PE Selesai */}
-                <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-emerald-950 dark:text-emerald-200">
+                <div className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${peTheme.box}`}>
                   <div className="flex items-center gap-2.5">
-                    <div className="h-6 w-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <div className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 ${peTheme.icon}`}>
                       <CheckCircle2 className="h-4 w-4" />
                     </div>
                     <div>
-                      <span className="font-black text-emerald-900 dark:text-emerald-100">
-                        Skrining Risiko PE Selesai (Kategori:{" "}
-                        {currentAdmission?.latest_pe_result?.category === "HIGH"
-                          ? "TINGGI"
-                          : currentAdmission?.latest_pe_result?.category === "MODERATE"
-                          ? "SEDANG"
-                          : "RENDAH"}
-                        )
+                      <span className={`font-black ${peTheme.title}`}>
+                        Skrining Risiko PE Selesai (Kategori: {peTheme.label})
                       </span>
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                      <p className={`text-[11px] ${peTheme.sub}`}>
                         {!isHppScreeningCompleted
                           ? "Skrining Risiko HPP telah terbuka dan siap diisi."
                           : "Skrining Tahap 1 (Preeklamsia) telah selesai dievaluasi."}
@@ -1858,22 +1936,16 @@ export function UnifiedClinicalScreeningView({
 
                 {/* 2. Notif Skrining Risiko HPP Selesai (Tepat di Bawah Notif PE) */}
                 {isHppScreeningCompleted && (
-                  <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-emerald-950 dark:text-emerald-200">
+                  <div className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${hppTheme.box}`}>
                     <div className="flex items-center gap-2.5">
-                      <div className="h-6 w-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                      <div className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 ${hppTheme.icon}`}>
                         <CheckCircle2 className="h-4 w-4" />
                       </div>
                       <div>
-                        <span className="font-black text-emerald-900 dark:text-emerald-100">
-                          Skrining Risiko HPP Selesai (Kategori:{" "}
-                          {currentAdmission?.latest_hpp_result?.category === "HIGH"
-                            ? "TINGGI"
-                            : currentAdmission?.latest_hpp_result?.category === "MODERATE"
-                            ? "SEDANG"
-                            : "RENDAH"}
-                          )
+                        <span className={`font-black ${hppTheme.title}`}>
+                          Skrining Risiko HPP Selesai (Kategori: {hppTheme.label})
                         </span>
-                        <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                        <p className={`text-[11px] ${hppTheme.sub}`}>
                           Seluruh tahapan skrining admisi (PE &amp; HPP) telah selesai dievaluasi dan tersimpan di Rekam Medis.
                         </p>
                       </div>
@@ -1890,7 +1962,8 @@ export function UnifiedClinicalScreeningView({
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
           </div>
 
         {/* 2. Section 1: Pengkajian Faktor Risiko (Pedoman RISE / POGI / 4T) */}
@@ -2927,7 +3000,7 @@ export function UnifiedClinicalScreeningView({
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2 text-rose-600">
                 <CheckCheck className="h-4 w-4" />
-                Konfirmasi Pasien Selesai / Pulang
+                Konfirmasi Pasien Selesai
               </h3>
               <button onClick={() => setShowDischargeModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="h-4 w-4" />
@@ -2936,19 +3009,19 @@ export function UnifiedClinicalScreeningView({
 
             <div className="space-y-3 text-xs">
               <p className="text-slate-600 dark:text-slate-300">
-                Tindakan ini akan <strong>menutup episode rawat</strong> untuk pasien{" "}
-                <strong className="text-slate-900 dark:text-slate-100">{currentAdmission.patient?.full_name}</strong> (RM: {currentAdmission.patient?.mrn}), merekam jam kepulangan, dan membebaskan kapasitas unit.
+                Tindakan ini akan <strong>menutup episode skrining</strong> untuk pasien{" "}
+                <strong className="text-slate-900 dark:text-slate-100">{currentAdmission.patient?.full_name}</strong> (RM: {currentAdmission.patient?.mrn}).
               </p>
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Ringkasan / Resume Pulang (*Discharge Summary*):
+                  Ringkasan Pasien:
                 </label>
                 <textarea
                   rows={3}
                   value={dischargeSummary}
                   onChange={(e) => setDischargeSummary(e.target.value)}
-                  placeholder="Kondisi ibu & bayi stabil, terapi pascapersalinan selesai, kontrol Poli Kebidanan 1 minggu lagi..."
+                  placeholder="Tuliskan ringkasan kondisi pasien setelah skrining..."
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                 />
               </div>
@@ -2967,7 +3040,7 @@ export function UnifiedClinicalScreeningView({
                 onClick={handleDischargePatient}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white shadow-xs"
               >
-                ✓ Ya, Pulangkan Pasien
+                ✓ Ya, Selesai
               </button>
             </div>
           </div>
