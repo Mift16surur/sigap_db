@@ -440,6 +440,21 @@ export function PatientRegistrationView({
     }
   }
 
+  // Helper klasifikasi unit masuk: Rawat Jalan (Poli) vs VK/IGD (termasuk seluruh pasien lama maupun baru)
+  const isPoliAdmission = (adm: EnrichedAdmission) => {
+    const unitName = (adm.unit_name || adm.unit?.name || "").toLowerCase();
+    const asal = (adm.asal_rujukan || "").toLowerCase();
+    return (
+      adm.unit_id === "unit-poli" ||
+      unitName.includes("poli") ||
+      unitName.includes("rajal") ||
+      unitName.includes("rawat jalan") ||
+      asal.includes("poli") ||
+      asal.includes("rajal") ||
+      asal.includes("rawat jalan")
+    );
+  };
+
   // Filter & Urutkan Daftar Pendaftaran Masuk RS
   const filteredAdmissions = useMemo(() => {
     let result = admissions.filter((adm) => {
@@ -465,11 +480,9 @@ export function PatientRegistrationView({
       // Filter Masuk Dari Mana (Unit)
       if (filterUnitMasuk !== "ALL") {
         if (filterUnitMasuk === "unit-igd-ponek") {
-          const isIgd = adm.unit_id === "unit-igd-ponek" || (adm.unit_name && adm.unit_name.toLowerCase().includes("igd"));
-          if (!isIgd) return false;
+          if (isPoliAdmission(adm)) return false;
         } else if (filterUnitMasuk === "unit-poli") {
-          const isPoli = adm.unit_id === "unit-poli" || (adm.unit_name && (adm.unit_name.toLowerCase().includes("poli") || adm.unit_name.toLowerCase().includes("rajal")));
-          if (!isPoli) return false;
+          if (!isPoliAdmission(adm)) return false;
         } else if (adm.unit_id !== filterUnitMasuk) {
           return false;
         }
@@ -519,10 +532,10 @@ export function PatientRegistrationView({
     sortBy,
   ]);
 
-  // Statistik Cepat Pendaftaran
+  // Statistik Cepat Pendaftaran (seluruh pendaftaran pasien lama maupun baru disinkronkan: VK IGD + Poli = Total Pendaftaran)
   const totalAdmCount = admissions.length;
-  const vkIgdCount = admissions.filter((a) => a.unit_id === "unit-igd-ponek" || a.asal_rujukan.includes("IGD")).length;
-  const poliCount = admissions.filter((a) => a.unit_id === "unit-poli" || a.asal_rujukan.includes("Poli")).length;
+  const poliCount = admissions.filter(isPoliAdmission).length;
+  const vkIgdCount = admissions.filter((a) => !isPoliAdmission(a)).length;
   const activeCount = admissions.filter((a) => a.status === "ACTIVE").length;
 
   return (
@@ -1229,7 +1242,7 @@ export function PatientRegistrationView({
                         <td className="py-3 px-3 whitespace-nowrap">
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200">
                             <Hospital className="h-3 w-3 text-blue-600" />
-                            {adm.unit_id === "unit-poli" || (adm.unit_name && (adm.unit_name.toLowerCase().includes("poli") || adm.unit_name.toLowerCase().includes("rajal") || adm.unit_name.toLowerCase().includes("rawat jalan")))
+                            {isPoliAdmission(adm)
                               ? "Rawat Jalan (Rajal)"
                               : "IGD"}
                           </span>
