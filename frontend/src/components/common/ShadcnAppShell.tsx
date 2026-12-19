@@ -522,10 +522,10 @@ export function ShadcnAppShell({
       ? "Dokter DPJP"
       : currentUser.role_id;
 
-  // Sidebar Component Sesuai Referensi Gambar Mulus & Profesional
+  // Sidebar Component — Royal Clinical Blue High-Contrast Theme
   const sidebarContent = (
     <div
-      className={`flex h-full flex-col justify-between select-none bg-gradient-to-b from-[#dbe9fb] via-[#eaf2fd] to-[#d8e6f9] dark:from-[#091536] dark:via-[#0d1d49] dark:to-[#08122e] rounded-3xl border-2 border-blue-200/90 dark:border-blue-900/90 shadow-[0_4px_20px_rgba(20,60,160,0.08)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] transition-all duration-300 ${
+      className={`flex h-full flex-col justify-between select-none bg-gradient-to-b from-[#14357e] via-[#1a439b] to-[#122e6e] dark:from-[#081536] dark:via-[#0d2050] dark:to-[#07112b] rounded-3xl border border-blue-500/55 dark:border-blue-800/80 shadow-[0_14px_34px_rgba(24,61,143,0.28)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.6)] transition-all duration-300 ease-out ${
         isCollapsed ? "overflow-visible" : "overflow-hidden"
       }`}
     >
@@ -536,7 +536,7 @@ export function ShadcnAppShell({
       >
         {/* HEADER BRAND (Klik Icon Logo untuk Perkecil / Perbesar Sidebar) */}
         <div
-          className={`flex h-16 shrink-0 items-center ${
+          className={`flex h-16 shrink-0 items-center border-b border-white/10 ${
             isCollapsed ? "justify-center px-2" : "justify-between px-4"
           } pt-1`}
         >
@@ -549,10 +549,10 @@ export function ShadcnAppShell({
                   ? "Klik icon untuk memperbesar sidebar"
                   : "Klik icon untuk memperkecil sidebar"
               }
-              className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group rounded-xl p-1 -ml-1 hover:bg-white/60 dark:hover:bg-blue-950/40 transition-all select-none"
+              className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group rounded-xl p-1 -ml-1 hover:bg-white/10 transition-all duration-200 select-none"
             >
               {/* Square white hospital logo card tile yang clickable */}
-              <div className="h-9 w-9 shrink-0 rounded-xl bg-white dark:bg-[#0c183a] shadow-xs border-2 border-blue-200/90 dark:border-blue-700/80 flex items-center justify-center p-0.5 overflow-hidden group-hover:scale-105 group-hover:border-blue-400 group-active:scale-95 transition-all">
+              <div className="h-9 w-9 shrink-0 rounded-xl bg-white shadow-md shadow-black/20 ring-2 ring-blue-400/40 flex items-center justify-center p-0.5 overflow-hidden group-hover:scale-105 group-hover:ring-sky-300 group-active:scale-95 transition-all duration-200">
                 <img
                   src="/logo.png"
                   alt="Logo SIGAP App"
@@ -561,9 +561,12 @@ export function ShadcnAppShell({
               </div>
               {!isCollapsed && (
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-[14px] font-black text-slate-900 dark:text-white truncate tracking-tight group-hover:text-[#185adb] dark:group-hover:text-blue-400 transition-colors">
+                  <h2 className="text-[14px] font-black text-white truncate tracking-tight group-hover:text-sky-300 transition-colors">
                     SIGAP App
                   </h2>
+                  <p className="text-[10px] font-semibold text-blue-200/75 truncate">
+                    Clinical Maternal System
+                  </p>
                 </div>
               )}
             </button>
@@ -581,7 +584,7 @@ export function ShadcnAppShell({
           </div>
         </div>
 
-        {/* DAFTAR MENU (Floating Pill Sesuai Referensi Gambar Profesional) */}
+        {/* DAFTAR MENU (Royal Clinical Navy Elevated Active Pill & Smooth Glide) */}
         <div
           className={`p-3 space-y-3 flex-1 scrollbar-none ${
             isCollapsed ? "overflow-visible" : "overflow-y-auto"
@@ -590,7 +593,7 @@ export function ShadcnAppShell({
           {visibleNavGroups.map((group) => (
             <div key={group.groupLabel} className="space-y-1">
               {!isCollapsed && (
-                <div className="px-3 pt-3 pb-1 text-[10px] font-black text-blue-900/70 dark:text-blue-300/70 uppercase tracking-widest">
+                <div className="px-3 pt-3 pb-1 text-[10px] font-black text-sky-300/75 uppercase tracking-widest">
                   {group.groupLabel}
                 </div>
               )}
@@ -611,10 +614,10 @@ export function ShadcnAppShell({
                             setActiveNav(item.id);
                             setMobileMenuOpen(false);
                           }}
-                          className={`w-full flex items-center justify-center py-2.5 rounded-2xl transition-all cursor-pointer ${
+                          className={`w-full flex items-center justify-center py-2.5 rounded-2xl transition-all duration-200 cursor-pointer ${
                             isActive
-                              ? "bg-white dark:bg-[#0c183a] text-[#185adb] dark:text-blue-400 shadow-xs font-bold border-2 border-blue-300 dark:border-blue-700"
-                              : "text-blue-900/70 dark:text-blue-300/70 hover:text-blue-950 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/40"
+                              ? "bg-gradient-to-r from-[#3b82f6] to-[#2563eb] text-white shadow-[0_6px_16px_rgba(37,99,235,0.5)] font-bold ring-1 ring-sky-200/70 scale-105"
+                              : "text-blue-100/85 hover:text-white hover:bg-white/15"
                           }`}
                         >
                           <Icon className="h-4 w-4" />
@@ -649,32 +652,32 @@ export function ShadcnAppShell({
                         setActiveNav(item.id);
                         setMobileMenuOpen(false);
                       }}
-                      className="w-full text-left transition-all cursor-pointer"
+                      className="w-full text-left transition-all duration-200 cursor-pointer"
                     >
                       {isActive ? (
-                        /* Active Menu Item: Clean elevated white pill card with vertical blue indicator bar */
-                        <div className="bg-white dark:bg-[#0c183a] shadow-xs rounded-2xl py-2 px-2.5 flex items-center justify-between transition-all border-2 border-blue-300 dark:border-blue-700">
+                        /* Active Menu Item: Bright Royal Cobalt Pill with Sky Indicator */
+                        <div className="bg-gradient-to-r from-[#3b82f6] to-[#2563eb] shadow-[0_6px_18px_rgba(29,78,216,0.48)] rounded-2xl py-2.5 px-3 flex items-center justify-between transition-all duration-200 ring-1 ring-sky-200/60">
                           <div className="flex items-center min-w-0">
-                            <span className="w-1.5 h-4.5 rounded-full bg-[#185adb] dark:bg-blue-500 mr-2.5 shrink-0" />
-                            <Icon className="h-4 w-4 text-[#185adb] dark:text-blue-400 shrink-0 mr-2.5" />
-                            <span className="text-xs font-black text-[#185adb] dark:text-blue-400 truncate">
+                            <span className="w-1.5 h-4.5 rounded-full bg-white mr-2.5 shrink-0 shadow-[0_0_8px_rgba(255,255,255,0.9)]" />
+                            <Icon className="h-4 w-4 text-white shrink-0 mr-2.5" />
+                            <span className="text-xs font-black text-white truncate">
                               {item.label}
                             </span>
                           </div>
                           {item.badge && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-[#185adb] dark:text-blue-300 font-mono font-bold border border-blue-200">
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/25 text-white font-mono font-bold border border-white/30">
                               {item.badge}
                             </span>
                           )}
                         </div>
                       ) : (
-                        /* Inactive Menu Item: Clean Minimalist with Subtle Hover & Chevron */
-                        <div className="text-slate-800 dark:text-slate-200 hover:text-[#185adb] dark:hover:text-white hover:bg-white/80 dark:hover:bg-[#0c183a]/80 rounded-2xl py-2 px-3 flex items-center justify-between text-xs font-bold transition-all group border border-transparent hover:border-blue-200/60 dark:hover:border-blue-800/60 hover:shadow-2xs">
+                        /* Inactive Menu Item: Crisp White/Sky on Royal Blue with Smooth Glide */
+                        <div className="text-blue-50/90 hover:text-white hover:bg-white/12 hover:translate-x-0.5 rounded-2xl py-2 px-3 flex items-center justify-between text-xs font-semibold transition-all duration-200 ease-out group border border-transparent hover:border-white/15">
                           <div className="flex items-center gap-2.5 min-w-0 pl-1">
-                            <Icon className="h-4 w-4 text-blue-800/60 dark:text-blue-300/60 shrink-0 group-hover:text-[#185adb] dark:group-hover:text-blue-300 transition-colors" />
+                            <Icon className="h-4 w-4 text-sky-200/85 shrink-0 group-hover:text-white transition-colors" />
                             <span className="truncate">{item.label}</span>
                           </div>
-                          <ChevronDown className="h-3.5 w-3.5 text-blue-700/50 dark:text-blue-300/50 shrink-0 group-hover:text-[#185adb] transition-colors" />
+                          <ChevronDown className="h-3.5 w-3.5 text-sky-200/55 shrink-0 group-hover:text-white transition-colors" />
                         </div>
                       )}
                     </button>
@@ -687,16 +690,16 @@ export function ShadcnAppShell({
       </div>
 
       {/* FOOTER SIDEBAR (© 2026 SIGAP App - Klik untuk Info Pembuat Aplikasi) */}
-      <div className={`h-12 border-t-2 border-blue-200/80 dark:border-blue-900/80 px-3 flex items-center ${isCollapsed ? "justify-center" : "justify-between"} text-[11px] text-blue-900/80 dark:text-blue-300/80 font-bold select-none bg-blue-50/40 dark:bg-blue-950/20`}>
+      <div className={`h-12 border-t border-white/15 px-3 flex items-center ${isCollapsed ? "justify-center" : "justify-between"} text-[11px] text-blue-100/90 font-bold select-none bg-[#0d2359]/55`}>
         {!isCollapsed ? (
           <button
             type="button"
             onClick={() => setAboutModalOpen(true)}
-            className="flex items-center gap-2 p-1.5 -ml-1 rounded-xl text-blue-900/80 dark:text-blue-300/80 hover:text-blue-950 dark:hover:text-white hover:bg-white/80 dark:hover:bg-blue-900/50 transition-all cursor-pointer group w-full justify-between"
+            className="flex items-center gap-2 p-1.5 -ml-1 rounded-xl text-blue-200/80 hover:text-white hover:bg-white/10 transition-all duration-200 cursor-pointer group w-full justify-between"
             title="Klik untuk info pembuat aplikasi"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <div className="h-6 w-6 rounded-lg bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 shadow-2xs flex items-center justify-center p-0.5 shrink-0 group-hover:scale-105 transition-transform">
+              <div className="h-6 w-6 rounded-lg bg-white border border-white/20 shadow-2xs flex items-center justify-center p-0.5 shrink-0 group-hover:scale-105 transition-transform">
                 <img
                   src="/synergy-dynamics-logo.png"
                   alt="Synergy Dynamics Logo"
@@ -705,14 +708,14 @@ export function ShadcnAppShell({
               </div>
               <span className="truncate group-hover:underline">&copy; 2026 SIGAP App</span>
             </div>
-            <Info className="h-3.5 w-3.5 text-blue-600/70 dark:text-blue-400/70 shrink-0 group-hover:text-blue-700" />
+            <Info className="h-3.5 w-3.5 text-sky-300/75 shrink-0 group-hover:text-sky-200" />
           </button>
         ) : (
           <div className="relative group">
             <button
               type="button"
               onClick={() => setAboutModalOpen(true)}
-              className="h-8 w-8 rounded-xl bg-white dark:bg-slate-900 border-2 border-blue-200/90 dark:border-blue-800 shadow-2xs flex items-center justify-center p-1 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="h-8 w-8 rounded-xl bg-white border border-white/20 shadow-2xs flex items-center justify-center p-1 hover:scale-105 active:scale-95 transition-all cursor-pointer"
             >
               <img
                 src="/synergy-dynamics-logo.png"
@@ -735,7 +738,7 @@ export function ShadcnAppShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-gradient-to-br from-[#f1f5fd] via-[#f7faff] to-[#edf4fc] dark:from-[#060b1c] dark:via-[#081028] dark:to-[#050917] text-[#17243b] dark:text-[#f1f5f9] transition-colors duration-200">
+    <div className="min-h-screen flex bg-[#eaf0fa] dark:bg-[#060b19] text-[#0f172a] dark:text-[#f1f5f9] transition-colors duration-300">
       {/* DESKTOP SIDEBAR */}
       <aside
         className={`hidden lg:block shrink-0 transition-all duration-300 ease-in-out ${
@@ -778,7 +781,7 @@ export function ShadcnAppShell({
         {/* Hamburger + Search Box ⌘K + Bell + User Profile Dropdown       */}
         {/* ============================================================== */}
         <div className="p-2.5 pb-0 lg:p-3 lg:pb-0 shrink-0 sticky top-0 z-20 backdrop-blur-md">
-          <header className="flex h-16 shrink-0 items-center justify-between rounded-2xl lg:rounded-3xl border-2 border-blue-200/90 dark:border-blue-900/90 bg-gradient-to-r from-[#dbe9fb] via-[#eaf2fd] to-[#d8e6f9] dark:from-[#091536] dark:via-[#0d1d49] dark:to-[#08122e] px-4 lg:px-6 shadow-[0_4px_20px_rgba(20,60,160,0.08)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.5)] transition-all duration-200">
+          <header className="flex h-16 shrink-0 items-center justify-between rounded-2xl lg:rounded-3xl border border-slate-200/90 dark:border-blue-900/80 bg-white/95 dark:bg-[#0c162e]/95 px-4 lg:px-6 shadow-[0_6px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.5)] transition-all duration-300">
             {/* Sisi Kiri: Hamburger Menu + Search Bar dengan Shortcut ⌘K */}
             <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <button
@@ -791,20 +794,20 @@ export function ShadcnAppShell({
                   }
                 }}
                 title="Menu Navigasi"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#0c183a] text-blue-900 dark:text-blue-200 hover:bg-blue-50 dark:hover:bg-blue-900/50 shadow-xs transition-colors"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-blue-800 bg-slate-50 dark:bg-[#0f1d3d] text-slate-800 dark:text-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 shadow-2xs transition-all duration-200 cursor-pointer"
               >
                 <Menu className="h-5 w-5" />
               </button>
 
               {/* Kotak Pencarian Global Kontras Tegas */}
               <div className="relative w-44 sm:w-72 lg:w-80">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-blue-400" />
                 <input
                   type="text"
                   placeholder="Cari menu..."
-                  className="w-full h-9 rounded-full border-2 border-blue-200/90 dark:border-blue-800 bg-white dark:bg-[#08122c] pl-8 pr-12 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 placeholder:font-normal focus:border-[#2457d6] focus:ring-2 focus:ring-blue-500/20 shadow-xs transition-all"
+                  className="w-full h-9 rounded-full border border-slate-200 dark:border-blue-800 bg-slate-50/80 dark:bg-[#08122c] pl-8 pr-12 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 placeholder:font-normal focus:bg-white focus:border-[#1d4ed8] focus:ring-2 focus:ring-blue-500/20 shadow-2xs transition-all duration-200"
                 />
-                <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 shadow-2xs">
+                <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold text-slate-600 dark:text-blue-300 bg-white dark:bg-blue-950 border border-slate-200 dark:border-blue-800 shadow-2xs">
                   <span>⌘</span>
                   <span>K</span>
                 </div>
@@ -976,7 +979,7 @@ export function ShadcnAppShell({
         {/* ============================================================== */}
         {/* SUB-HEADER MULTI-TAB BAR (Dapat berpindah & menutup tab mudah) */}
         {/* ============================================================== */}
-        <div className="mx-2.5 lg:mx-3 mt-2 rounded-2xl border border-blue-200/90 dark:border-blue-950/70 bg-gradient-to-r from-blue-100/70 via-white/80 to-blue-100/60 dark:from-[#060c20] dark:via-[#091433] dark:to-[#060c20] px-3.5 lg:px-4 py-1.5 flex items-center justify-between gap-2 overflow-hidden shadow-2xs">
+        <div className="mx-2.5 lg:mx-3 mt-2.5 rounded-2xl border border-blue-200/80 dark:border-blue-950/80 bg-blue-100/65 dark:bg-[#091229] px-3 lg:px-3.5 py-1.5 flex items-center justify-between gap-2 overflow-hidden shadow-inner">
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 max-w-full">
             {openTabs.map((tabId) => {
               const config =
@@ -1000,10 +1003,10 @@ export function ShadcnAppShell({
                 <div
                   key={tabId}
                   onClick={() => setActiveNav(tabId)}
-                  className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs cursor-pointer select-none transition-all border shrink-0 ${
+                  className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs cursor-pointer select-none transition-all duration-200 border shrink-0 ${
                     isActive
-                      ? "bg-white dark:bg-[#0e1b3d] border-blue-300 dark:border-blue-600/70 text-[#1d4ed8] dark:text-blue-300 shadow-xs font-black ring-2 ring-blue-500/15"
-                      : "bg-white/40 dark:bg-slate-800/30 border-transparent text-slate-600 dark:text-slate-400 hover:bg-white/80 dark:hover:bg-slate-800/60 hover:text-[#1d4ed8] dark:hover:text-blue-300 hover:border-blue-200/60 font-semibold"
+                      ? "bg-white dark:bg-[#13234d] border-blue-500/40 dark:border-blue-500/60 text-[#1d4ed8] dark:text-sky-300 shadow-sm font-black"
+                      : "bg-transparent border-transparent text-slate-600 dark:text-slate-400 hover:bg-white/75 dark:hover:bg-slate-800/60 hover:text-[#0f172a] dark:hover:text-blue-200 font-semibold"
                   }`}
                 >
                   <Icon
@@ -1045,9 +1048,11 @@ export function ShadcnAppShell({
           )}
         </div>
 
-        {/* WORKSPACE CONTENT */}
-        <main className="p-4 lg:p-6 w-full space-y-6">
-          {children}
+        {/* WORKSPACE CONTENT WITH SMOOTH PAGE TRANSITION */}
+        <main className="p-4 lg:p-6 w-full">
+          <div key={activeNav} className="animate-sigap-page-enter space-y-6">
+            {children}
+          </div>
         </main>
       </div>
 

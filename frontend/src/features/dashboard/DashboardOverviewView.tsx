@@ -342,35 +342,40 @@ export function DashboardOverviewView({
   return (
     <div className="space-y-6">
       {/* =========================================================================
-          1. HEADER SECTION: KARTU HEADER BERGARIS PINGGIR BERWARNA (CLEAN BORDER HEADER)
+          1. HEADER SECTION: ROYAL CLINICAL BLUE HERO BANNER (HIGH CONTRAST)
          ========================================================================= */}
-      <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 text-[11px] font-bold tracking-wide border border-blue-200 dark:border-blue-800">
+      <div className="relative overflow-hidden rounded-2xl border border-blue-500/60 bg-gradient-to-r from-[#153885] via-[#1d4ed8] to-[#2563eb] p-5 md:p-6 shadow-[0_12px_30px_rgba(29,78,216,0.24)] flex flex-col md:flex-row md:items-center justify-between gap-4 text-white">
+        {/* Decorative subtle glow */}
+        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-sky-400/15 blur-2xl" />
+
+        <div className="relative z-10">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-sky-400/20 text-sky-200 text-[11px] font-bold tracking-wide border border-sky-300/30">
               Pusat Komando &amp; Pemantauan Klinis
             </span>
-            <span className="text-xs text-slate-500">• Monitoring Real-Time Kamar Bersalin (VK) &amp; IGD PONEK</span>
+            <span className="text-xs text-blue-100/80">• Monitoring Real-Time Kamar Bersalin (VK) &amp; IGD PONEK</span>
           </div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-slate-100 mt-1.5 tracking-tight flex items-center gap-2.5">
-            <LayoutDashboard className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+          <h1 className="text-xl md:text-2xl font-black text-white mt-2 tracking-tight flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              <LayoutDashboard className="h-4.5 w-4.5 text-sky-300" />
+            </div>
             <span>Dashboard Pelayanan &amp; Kinerja Klinis</span>
           </h1>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-3xl leading-relaxed">
+          <p className="text-xs text-blue-100/85 mt-1.5 max-w-3xl leading-relaxed">
             Pemantauan terpadu status kunjungan aktif, deteksi dini risiko Preeklamsia &amp; HPP 4T, kecepatan respons skrining, serta kepatuhan tata laksana SOP emergensi secara real-time.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="p-3 rounded-2xl bg-white dark:bg-slate-800/80 border-2 border-blue-400/90 dark:border-blue-600 flex items-center gap-3 shadow-xs">
-            <div className="h-9 w-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black">
-              <Activity className="h-4 w-4" />
+        <div className="relative z-10 flex items-center gap-2.5 shrink-0">
+          <div className="p-3.5 rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 flex items-center gap-3 shadow-lg shadow-black/15">
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center font-black shadow-md shadow-blue-950/40">
+              <Activity className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-black text-slate-900 dark:text-slate-100">
+              <div className="text-xs font-black text-white">
                 {totalSedangDirawat} Pasien Aktif
               </div>
-              <div className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold">
+              <div className="text-[11px] text-amber-300 font-bold">
                 {totalRisikoTinggi} Berisiko Tinggi
               </div>
             </div>
@@ -379,8 +384,8 @@ export function DashboardOverviewView({
       </div>
 
       {/* 2. SUB-HEADER BAR: Info Real-Time & Tautan Indikator Mutu */}
-      <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 shadow-[0_4px_16px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300 font-semibold">
           <span className="relative flex h-2.5 w-2.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
@@ -390,98 +395,102 @@ export function DashboardOverviewView({
         <button
           type="button"
           onClick={() => setShowQualityModal(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 text-[#2457d6] dark:text-blue-400 font-bold text-xs transition-colors cursor-pointer self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-bold text-xs shadow-sm shadow-blue-600/25 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer self-start sm:self-auto"
         >
-          <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+          <Sparkles className="h-3.5 w-3.5 text-sky-200" />
           <span>Lihat Indikator Mutu SPM</span>
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      {/* 3. BARIS 4 KARTU KPI METRIC UTAMA (REAL-TIME DATA) DENGAN BORDER TEMATIK BERBEDA-BEDA */}
+      {/* 3. BARIS 4 KARTU KPI METRIC UTAMA — HIGH CONTRAST SOLID ICON & TOP ACCENT BAR */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KARTU 1: Belum Diskrining (Border Kuning / Amber) */}
-        <div className="rounded-2xl border-2 border-amber-400 dark:border-amber-600 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md hover:border-amber-500 transition-all flex flex-col justify-between">
+        {/* KARTU 1: Belum Diskrining (Amber / Orange) */}
+        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_12px_28px_rgba(217,119,6,0.14)] hover:border-amber-400 hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col justify-between">
+          <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-500 to-orange-500" />
           <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                 Belum Diskrining
               </span>
-              <div className="h-9 w-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 flex items-center justify-center">
-                <CircleDashed className="h-4.5 w-4.5" />
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/30 group-hover:scale-105 transition-transform duration-200 flex items-center justify-center">
+                <CircleDashed className="h-5 w-5" />
               </div>
             </div>
-            <div className="mt-2.5 text-3xl font-black text-amber-600 dark:text-amber-400 tabular-nums tracking-tight">
+            <div className="mt-3 text-3xl font-black text-amber-600 dark:text-amber-400 tabular-nums tracking-tight">
               {totalBelumDiskrining}
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 font-medium">
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 font-semibold">
             {totalBelumDiskrining === 0
               ? "Semua pasien aktif telah diskrining"
               : `Dari ${totalSedangDirawat} pasien aktif`}
           </div>
         </div>
 
-        {/* KARTU 2: Sedang Diskrining (Border Biru) */}
-        <div className="rounded-2xl border-2 border-blue-400 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md hover:border-blue-500 transition-all flex flex-col justify-between">
+        {/* KARTU 2: Sedang Diskrining (Royal Blue) */}
+        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_12px_28px_rgba(37,99,235,0.15)] hover:border-blue-400 hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col justify-between">
+          <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#2563eb] to-sky-500" />
           <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                 Sedang Diskrining
               </span>
-              <div className="h-9 w-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center justify-center">
-                <Activity className="h-4.5 w-4.5" />
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#1e40af] text-white shadow-md shadow-blue-600/30 group-hover:scale-105 transition-transform duration-200 flex items-center justify-center">
+                <Activity className="h-5 w-5" />
               </div>
             </div>
-            <div className="mt-2.5 text-3xl font-black text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
+            <div className="mt-3 text-3xl font-black text-[#1d4ed8] dark:text-blue-400 tabular-nums tracking-tight">
               {totalSedangDiskrining}
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 font-medium">
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 font-semibold">
             {totalSedangDiskrining === 0
               ? "Tidak ada proses skrining tertunda"
               : "Tahap 1 PE atau Tahap 2 HPP aktif"}
           </div>
         </div>
 
-        {/* KARTU 3: Sudah Diskrining (Border Hijau / Emerald) */}
-        <div className="rounded-2xl border-2 border-emerald-400 dark:border-emerald-600 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md hover:border-emerald-500 transition-all flex flex-col justify-between">
+        {/* KARTU 3: Sudah Diskrining (Emerald / Teal) */}
+        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_12px_28px_rgba(5,150,105,0.15)] hover:border-emerald-400 hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col justify-between">
+          <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-emerald-500 to-teal-500" />
           <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                 Sudah Diskrining
               </span>
-              <div className="h-9 w-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center">
-                <CheckCircle2 className="h-4.5 w-4.5" />
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-600/30 group-hover:scale-105 transition-transform duration-200 flex items-center justify-center">
+                <CheckCircle2 className="h-5 w-5" />
               </div>
             </div>
-            <div className="mt-2.5 text-3xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
+            <div className="mt-3 text-3xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
               {totalSudahDiskrining}
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 font-medium">
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 font-semibold">
             {totalSedangDirawat > 0
               ? `Skrining lengkap (${Math.round((totalSudahDiskrining / totalSedangDirawat) * 100)}% dari aktif)`
               : "Skrining PE & HPP tuntas"}
           </div>
         </div>
 
-        {/* KARTU 4: Median Waktu Tunggu Skrining (Border Indigo / Ungu) */}
-        <div className="rounded-2xl border-2 border-indigo-400 dark:border-indigo-600 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md hover:border-indigo-500 transition-all flex flex-col justify-between">
+        {/* KARTU 4: Median Waktu Tunggu Skrining (Violet / Indigo) */}
+        <div className="group relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_12px_28px_rgba(109,40,217,0.15)] hover:border-indigo-400 hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col justify-between">
+          <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-indigo-500 to-violet-600" />
           <div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                 Waktu Tunggu Skrining
               </span>
-              <div className="h-9 w-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center">
-                <Clock className="h-4.5 w-4.5" />
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/30 group-hover:scale-105 transition-transform duration-200 flex items-center justify-center">
+                <Clock className="h-5 w-5" />
               </div>
             </div>
-            <div className="mt-2.5 text-3xl font-black text-indigo-600 dark:text-indigo-400 tabular-nums tracking-tight">
+            <div className="mt-3 text-3xl font-black text-indigo-600 dark:text-indigo-400 tabular-nums tracking-tight">
               {medianWaktuTunggu}
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 font-medium">
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 font-semibold">
             Masuk → skrining pertama · {(admissions || []).filter((a) => a.latest_pe_result || a.latest_hpp_result).length} pasien diskrining
           </div>
         </div>
@@ -490,19 +499,23 @@ export function DashboardOverviewView({
       {/* 4. BARIS TENGAH (2 KOLOM): Pasien Sedang Diskrining vs Admisi & Skrining 7 Hari */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* KOLOM KIRI: Pasien Sedang Diskrining (Menurut Risiko Tertinggi) */}
-        <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-sm flex flex-col justify-between">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-[0_6px_22px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)] transition-all duration-300 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-blue-100 dark:border-blue-900/60 pb-3 mb-5">
-              <div>
-                <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-blue-600" />
-                  <span>Pasien Sedang Diskrining</span>
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Distribusi menurut level risiko tertinggi dari skrining klinis tiap pasien
-                </p>
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5 mb-5">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shadow-blue-600/25 shrink-0">
+                  <Activity className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                    Pasien Sedang Diskrining
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Distribusi menurut level risiko tertinggi dari skrining klinis tiap pasien
+                  </p>
+                </div>
               </div>
-              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+              <span className="text-[11px] font-black px-3 py-1 rounded-full bg-[#1d4ed8] text-white shadow-2xs">
                 {totalSedangDirawat} Aktif
               </span>
             </div>
@@ -592,17 +605,21 @@ export function DashboardOverviewView({
         </div>
 
         {/* KOLOM KANAN: Admisi & Skrining 7 Hari Terakhir */}
-        <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-sm flex flex-col justify-between">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-[0_6px_22px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)] transition-all duration-300 flex flex-col justify-between">
           <div>
-            <div className="flex items-start justify-between border-b border-blue-100 dark:border-blue-900/60 pb-3 mb-4">
-              <div>
-                <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-blue-600" />
-                  <span>Admisi &amp; Skrining 7 Hari Terakhir</span>
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Tinggi batang = pasien masuk per hari · {totalAdmisi7Hari} admisi 7 hari terakhir
-                </p>
+            <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-600/25 shrink-0">
+                  <TrendingUp className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                    Admisi &amp; Skrining 7 Hari Terakhir
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Tinggi batang = pasien masuk per hari · {totalAdmisi7Hari} admisi 7 hari terakhir
+                  </p>
+                </div>
               </div>
 
               {/* Toggle Tombol Grafik / Tabel Modern */}
@@ -753,19 +770,23 @@ export function DashboardOverviewView({
       {/* 5. BARIS BAWAH (2 KOLOM): Menunggu Skrining vs SOP Belum Lengkap (REAL-TIME DATA) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* KOLOM KIRI: Menunggu Skrining */}
-        <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-sm flex flex-col justify-between">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-[0_6px_22px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)] transition-all duration-300 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-blue-100 dark:border-blue-900/60 pb-3 mb-4">
-              <div>
-                <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-blue-600" />
-                  <span>Antrean Menunggu Skrining</span>
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Diprioritaskan pasien belum diskrining dan waktu tunggu terlama
-                </p>
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm shadow-amber-500/25 shrink-0">
+                  <Clock className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                    Antrean Menunggu Skrining
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Diprioritaskan pasien belum diskrining dan waktu tunggu terlama
+                  </p>
+                </div>
               </div>
-              <span className="text-xs font-black text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2.5 py-1 rounded-full">
+              <span className="text-xs font-black text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-800 px-2.5 py-1 rounded-full">
                 {waitingPatients.length} Antrean
               </span>
             </div>
@@ -824,19 +845,23 @@ export function DashboardOverviewView({
         </div>
 
         {/* KOLOM KANAN: SOP Belum Lengkap */}
-        <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-sm flex flex-col justify-between">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 md:p-6 shadow-[0_6px_22px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)] transition-all duration-300 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-blue-100 dark:border-blue-900/60 pb-3 mb-4">
-              <div>
-                <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-rose-600" />
-                  <span>SOP Emergensi Belum Lengkap</span>
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Prioritas kasus risiko tinggi dengan progres tindakan klinis terendah
-                </p>
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3.5 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-sm shadow-rose-600/25 shrink-0">
+                  <ShieldAlert className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                    SOP Emergensi Belum Lengkap
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Prioritas kasus risiko tinggi dengan progres tindakan klinis terendah
+                  </p>
+                </div>
               </div>
-              <span className="text-xs font-black text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-2.5 py-1 rounded-full">
+              <span className="text-xs font-black text-rose-700 dark:text-rose-300 bg-rose-100/80 dark:bg-rose-950/60 border border-rose-300/80 dark:border-rose-800 px-2.5 py-1 rounded-full">
                 {incompleteSops.length} Kasus
               </span>
             </div>

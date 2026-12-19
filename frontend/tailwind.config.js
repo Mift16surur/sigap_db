@@ -8,14 +8,29 @@ module.exports = {
     extend: {
       fontFamily: {
         sans: [
-          '"Plus Jakarta Sans"',
-          'Inter',
+          '"IBM Plex Sans"',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
           'Roboto',
           'sans-serif',
         ],
+        mono: [
+          '"IBM Plex Mono"',
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'Consolas',
+          'monospace',
+        ],
+      },
+      fontWeight: {
+        normal: "400",
+        medium: "500",
+        semibold: "600",
+        bold: "600",
+        extrabold: "700",
+        black: "700",
       },
       colors: {
         background: "var(--background)",
