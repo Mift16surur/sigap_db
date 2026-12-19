@@ -1,0 +1,22 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Jalan otomatis setiap hari pukul 02:00 UTC (09:00 WIB)
+    - cron: "0 2 * * *"
+  workflow_dispatch: # Bisa dijalankan manual lewat tab Actions di GitHub
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping SIGAP Health Endpoint
+        run: |
+          URL="${{ secrets.SIGAP_HEALTH_URL }}"
+          if [ -z "$URL" ]; then
+            URL="https://sigap-db-uuna.vercel.app/api/v1/health"
+          fi
+          echo "Pinging $URL ..."
+          curl -fsS --max-time 30 "$URL"
+          echo ""
+          echo "Health check succeeded."
