@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Building2,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardPlus,
   Download,
   Eye,
+  FileSpreadsheet,
   Filter,
   HeartPulse,
   LayoutGrid,
@@ -49,6 +52,8 @@ export function PatientMasterView({
   const [admissionStatusFilter, setAdmissionStatusFilter] = useState<string>("ALL");
   const [sortOrder, setSortOrder] = useState<string>("NEWEST");
   const [viewMode, setViewMode] = useState<"TABLE" | "GRID">("TABLE");
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   // Notifications
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
@@ -198,46 +203,157 @@ export function PatientMasterView({
     return result;
   }, [db.patients, admissions, searchQuery, bloodFilter, admissionStatusFilter, sortOrder]);
 
-  // Ekspor CSV Data Master Pasien
-  function handleExportCsv() {
+  // Reset ke halaman 1 setiap filter / pencarian / urutan / jumlah baris berubah
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, bloodFilter, admissionStatusFilter, sortOrder, pageSize]);
+
+  // Data Pagination
+  const totalFiltered = filteredPatients.length;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = totalFiltered === 0 ? 0 : (safeCurrentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalFiltered);
+  const paginatedPatients = useMemo(
+    () => filteredPatients.slice(startIndex, startIndex + pageSize),
+    [filteredPatients, startIndex, pageSize]
+  );
+
+  // Helper escape nilai CSV sesuai standar RFC 4180
+  function escapeCsvCell(val: unknown): string {
+    const str = String(val ?? "-").replace(/\r?\n|\r/g, " ");
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+
+  // Helper escape HTML untuk ekspor Excel (.xls)
+  function escapeHtmlCell(val: unknown): string {
+    return String(val ?? "-")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function triggerBlobDownload(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function buildMasterExportData() {
     const headers = [
       "No. RM",
       "Nama Pasien",
-      "Usia",
-      "Tgl Lahir",
+      "Usia (Tahun)",
+      "Tanggal Lahir",
       "Jenis Kelamin",
       "Gol. Darah",
       "NIK",
       "Alamat",
-      "Kontak",
+      "Kontak Darurat",
       "Tgl Registrasi Master",
     ];
     const rows = filteredPatients.map((p) => [
-      p.mrn,
-      `"${p.full_name}"`,
-      p.age_years || "-",
+      p.mrn || "-",
+      p.full_name || "-",
+      p.age_years ?? "-",
       p.tanggal_lahir || "-",
       p.gender || "PEREMPUAN",
       p.golongan_darah || "O+",
       p.nik_masked || "-",
-      `"${p.alamat_singkat || "-"}"`,
+      p.alamat_singkat || "-",
       p.kontak_darurat || "-",
       formatIndoDate(p.created_at),
     ]);
+    return { headers, rows };
+  }
 
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute(
-      "download",
+  // Ekspor CSV Data Master Pasien (UTF-8 BOM + Blob agar aman dibuka di Excel & semua browser)
+  function handleExportCsv() {
+    if (filteredPatients.length === 0) {
+      setErrorMsg("Tidak ada data pasien untuk diekspor ke CSV.");
+      return;
+    }
+    setErrorMsg(null);
+    const { headers, rows } = buildMasterExportData();
+    const csvLines = [
+      headers.map(escapeCsvCell).join(","),
+      ...rows.map((row) => row.map(escapeCsvCell).join(",")),
+    ];
+    const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    triggerBlobDownload(
+      blob,
       `master_pasien_sigap_${new Date().toISOString().slice(0, 10)}.csv`
     );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    setFeedbackMsg(
+      `Berhasil mengekspor ${filteredPatients.length} data pasien ke file CSV.`
+    );
+  }
+
+  // Ekspor Excel (.xls) Data Master Pasien dengan format teks aman untuk NIK, No. RM & Kontak
+  function handleExportExcel() {
+    if (filteredPatients.length === 0) {
+      setErrorMsg("Tidak ada data pasien untuk diekspor ke Excel.");
+      return;
+    }
+    setErrorMsg(null);
+    const { headers, rows } = buildMasterExportData();
+    const textColumns = new Set([0, 3, 6, 8]); // No. RM, Tgl Lahir, NIK, Kontak
+
+    const headerCells = headers
+      .map(
+        (h) =>
+          `<th style="background-color:#1d4ed8;color:#ffffff;font-weight:bold;padding:8px 10px;border:1px solid #cbd5e1;text-align:left;">${escapeHtmlCell(
+            h
+          )}</th>`
+      )
+      .join("");
+
+    const bodyRows = rows
+      .map(
+        (row, rowIdx) =>
+          `<tr style="background-color:${rowIdx % 2 === 0 ? "#ffffff" : "#f8fafc"};">${row
+            .map((cell, colIdx) => {
+              const style = textColumns.has(colIdx)
+                ? "padding:6px 10px;border:1px solid #cbd5e1;mso-number-format:'\\@';"
+                : "padding:6px 10px;border:1px solid #cbd5e1;";
+              return `<td style="${style}">${escapeHtmlCell(cell)}</td>`;
+            })
+            .join("")}</tr>`
+      )
+      .join("");
+
+    const htmlWorkbook = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8" />
+<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Master Pasien</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+</head>
+<body>
+<table>
+  <thead><tr>${headerCells}</tr></thead>
+  <tbody>${bodyRows}</tbody>
+</table>
+</body>
+</html>`;
+
+    const blob = new Blob(["\uFEFF" + htmlWorkbook], {
+      type: "application/vnd.ms-excel;charset=utf-8;",
+    });
+    triggerBlobDownload(
+      blob,
+      `master_pasien_sigap_${new Date().toISOString().slice(0, 10)}.xls`
+    );
+    setFeedbackMsg(
+      `Berhasil mengekspor ${filteredPatients.length} data pasien ke file Excel (.xls).`
+    );
   }
 
   // Submit Tambah Pasien Baru ke Master
@@ -460,10 +576,18 @@ export function PatientMasterView({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-xs cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Ekspor CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 shadow-xs cursor-pointer"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              <span>Ekspor Excel</span>
             </button>
             <button
               type="button"
@@ -614,7 +738,7 @@ export function PatientMasterView({
                     </td>
                   </tr>
                 ) : (
-                  filteredPatients.map((pat) => {
+                  paginatedPatients.map((pat) => {
                     const patAdmissions = admissions.filter((a) => a.patient_id === pat.patient_id);
                     const activeAdm = patAdmissions.find((a) => a.status === "ACTIVE");
 
@@ -755,7 +879,7 @@ export function PatientMasterView({
       ) : (
         /* GRID VIEW */
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {filteredPatients.map((pat) => {
+          {paginatedPatients.map((pat) => {
             const patAdmissions = admissions.filter((a) => a.patient_id === pat.patient_id);
             const activeAdm = patAdmissions.find((a) => a.status === "ACTIVE");
 
@@ -850,6 +974,99 @@ export function PatientMasterView({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* PAGINATION BAR TABEL & GRID MASTER PASIEN                      */}
+      {/* ============================================================== */}
+      {totalFiltered > 0 && (
+        <div className="rounded-2xl border border-slate-200/90 dark:border-blue-900/70 bg-white dark:bg-[#0c183a] px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
+            <span>
+              Menampilkan{" "}
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {startIndex + 1}–{endIndex}
+              </strong>{" "}
+              dari{" "}
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {totalFiltered}
+              </strong>{" "}
+              pasien
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-400">Baris:</span>
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 self-start sm:self-auto">
+            <button
+              type="button"
+              disabled={safeCurrentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>Prev</span>
+            </button>
+
+            <div className="flex items-center gap-1">
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter(
+                  (page) =>
+                    page === 1 ||
+                    page === totalPages ||
+                    Math.abs(page - safeCurrentPage) <= 1
+                )
+                .reduce<(number | "ellipsis")[]>((acc, page, idx, arr) => {
+                  if (idx > 0 && page - arr[idx - 1] > 1) {
+                    acc.push("ellipsis");
+                  }
+                  acc.push(page);
+                  return acc;
+                }, [])
+                .map((item, idx) =>
+                  item === "ellipsis" ? (
+                    <span key={`el-${idx}`} className="px-1 text-slate-400">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setCurrentPage(item)}
+                      className={`h-8 min-w-[32px] px-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+                        item === safeCurrentPage
+                          ? "bg-[#1d4ed8] text-white shadow-sm shadow-blue-600/25"
+                          : "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-700"
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
+            </div>
+
+            <button
+              type="button"
+              disabled={safeCurrentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <span>Next</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 

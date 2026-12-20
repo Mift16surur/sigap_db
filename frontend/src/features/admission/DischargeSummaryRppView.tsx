@@ -156,6 +156,37 @@ export function DischargeSummaryRppView({
     return filteredAdmissions[0] || null;
   }, [filteredAdmissions, selectedAdmissionId]);
 
+  // Cek apakah Dokter DPJP ikut melakukan input/respon klinis pada episode admisi ini
+  const hasDoctorInput = useMemo(() => {
+    if (!activeDischarge) return false;
+    const admId = activeDischarge.admission_id;
+    const doctorIds = new Set(
+      db.users.filter((u) => u.role_id === "DOKTER").map((u) => u.user_id)
+    );
+    return (
+      doctorIds.has(activeDischarge.created_by) ||
+      db.pe_screenings.some((s) => s.admission_id === admId && doctorIds.has(s.assessor_id)) ||
+      db.hpp_screenings.some((s) => s.admission_id === admId && doctorIds.has(s.assessor_id)) ||
+      db.lab_results.some((l) => l.admission_id === admId && doctorIds.has(l.recorded_by)) ||
+      db.monitoring_records.some((m) => m.admission_id === admId && doctorIds.has(m.recorded_by)) ||
+      db.blood_loss_records.some((b) => b.admission_id === admId && doctorIds.has(b.assessor_id)) ||
+      db.clinical_actions.some(
+        (a) => a.admission_id === admId && a.performed_by && doctorIds.has(a.performed_by)
+      ) ||
+      db.sbar_reports.some(
+        (sb) =>
+          sb.admission_id === admId &&
+          (doctorIds.has(sb.created_by) || Boolean(sb.doctor_feedback_response?.trim()))
+      ) ||
+      db.audit_logs.some(
+        (log) =>
+          log.user_role === "DOKTER" &&
+          (log.entity_id === admId ||
+            (activeDischarge.admission_code && log.change_summary?.includes(activeDischarge.admission_code)))
+      )
+    );
+  }, [activeDischarge, db]);
+
   // Ambil butir faktor risiko Preeklamsia (PE) yang bernilai "YA" secara riil
   const pePositiveFactors = useMemo(() => {
     if (!activeDischarge) return [];
@@ -660,7 +691,9 @@ export function DischargeSummaryRppView({
                             {isClosed ? (
                               <span className="text-emerald-700 dark:text-emerald-400 font-bold inline-flex items-center gap-1 text-[10px]">
                                 <CheckCircle2 className="h-3 w-3" />
-                                Pulang ({adm.discharge_at ? new Date(adm.discharge_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "Selesai"})
+                                {adm.discharge_at
+                                  ? `Selesai (${new Date(adm.discharge_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" })})`
+                                  : "Selesai"}
                               </span>
                             ) : (
                               <span className="text-blue-600 dark:text-blue-400 font-bold text-[10px]">
@@ -726,7 +759,7 @@ export function DischargeSummaryRppView({
                   </span>
                   {activeDischarge.status === "CLOSED" ? (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      Selesai / Pulang
+                      Selesai
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
@@ -1008,7 +1041,7 @@ export function DischargeSummaryRppView({
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-500 block text-[11px]">Status Selesai / Pulang:</span>
+                      <span className="text-slate-500 block text-[11px]">Status Selesai:</span>
                       {activeDischarge.discharge_at ? (
                         <strong className="text-emerald-700 dark:text-emerald-400">
                           {new Date(activeDischarge.discharge_at).toLocaleString("id-ID", {
@@ -1413,41 +1446,72 @@ export function DischargeSummaryRppView({
                 </div>
 
                 {/* =================================================================
-                    PENGESAHAN DOKTER DPJP & BIDAN PENERIMA (DATA NYATA)
+                    PENGESAHAN BIDAN/PERAWAT PELAKSANA (& DOKTER DPJP JIKA IKUT INPUT)
                    ================================================================= */}
                 <div className="pt-6 grid grid-cols-2 text-center text-xs">
-                  <div className="space-y-12">
-                    <p className="text-slate-500">Bidan / Perawat Pelaksana,</p>
-                    <div>
-                      <strong className="underline uppercase block font-bold text-slate-900 dark:text-slate-100">
-                        {activeDischarge.receiving_midwife_name || "Bidan Koordinator PONEK"}
-                      </strong>
-                      <span className="text-[11px] text-slate-500">SIPB / NIP Terdaftar</span>
-                    </div>
-                  </div>
-                  <div className="space-y-12">
-                    <p className="text-slate-500">
-                      Banyumas,{" "}
-                      {activeDischarge.discharge_at
-                        ? new Date(activeDischarge.discharge_at).toLocaleDateString("id-ID", {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                          })
-                        : new Date().toLocaleDateString("id-ID", {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                          })}
-                      <br />Dokter Penanggung Jawab Pelayanan (DPJP),
-                    </p>
-                    <div>
-                      <strong className="underline uppercase block font-bold text-slate-900 dark:text-slate-100">
-                        {activeDischarge.attending_doctor_name || "dr. Spesialis Obstetri & Ginekologi"}
-                      </strong>
-                      <span className="text-[11px] text-slate-500">SIP / DPJP Obstetri</span>
-                    </div>
-                  </div>
+                  {hasDoctorInput ? (
+                    <>
+                      <div className="space-y-12">
+                        <p className="text-slate-500">Bidan / Perawat Pelaksana,</p>
+                        <div>
+                          <strong className="underline uppercase block font-bold text-slate-900 dark:text-slate-100">
+                            {activeDischarge.receiving_midwife_name || "Bidan Koordinator PONEK"}
+                          </strong>
+                          <span className="text-[11px] text-slate-500">SIPB / NIP Terdaftar</span>
+                        </div>
+                      </div>
+                      <div className="space-y-12">
+                        <p className="text-slate-500">
+                          Banyumas,{" "}
+                          {activeDischarge.discharge_at
+                            ? new Date(activeDischarge.discharge_at).toLocaleDateString("id-ID", {
+                                day: "numeric",
+                                month: "long",
+                                year: "numeric",
+                              })
+                            : new Date().toLocaleDateString("id-ID", {
+                                day: "numeric",
+                                month: "long",
+                                year: "numeric",
+                              })}
+                          <br />Dokter Penanggung Jawab Pelayanan (DPJP),
+                        </p>
+                        <div>
+                          <strong className="underline uppercase block font-bold text-slate-900 dark:text-slate-100">
+                            {activeDischarge.attending_doctor_name || "dr. Spesialis Obstetri & Ginekologi"}
+                          </strong>
+                          <span className="text-[11px] text-slate-500">SIP / DPJP Obstetri</span>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div />
+                      <div className="space-y-12">
+                        <p className="text-slate-500">
+                          Banyumas,{" "}
+                          {activeDischarge.discharge_at
+                            ? new Date(activeDischarge.discharge_at).toLocaleDateString("id-ID", {
+                                day: "numeric",
+                                month: "long",
+                                year: "numeric",
+                              })
+                            : new Date().toLocaleDateString("id-ID", {
+                                day: "numeric",
+                                month: "long",
+                                year: "numeric",
+                              })}
+                          <br />Bidan / Perawat Pelaksana,
+                        </p>
+                        <div>
+                          <strong className="underline uppercase block font-bold text-slate-900 dark:text-slate-100">
+                            {activeDischarge.receiving_midwife_name || "Bidan Koordinator PONEK"}
+                          </strong>
+                          <span className="text-[11px] text-slate-500">SIPB / NIP Terdaftar</span>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

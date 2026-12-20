@@ -9,6 +9,8 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ClipboardPlus,
   Download,
@@ -68,7 +70,71 @@ export function PatientRegistrationView({
   const [filterPenjamin, setFilterPenjamin] = useState<string>("ALL");
   const [filterScreeningStatus, setFilterScreeningStatus] = useState<string>("ALL");
   const [filterStatusPelayanan, setFilterStatusPelayanan] = useState<string>("ACTIVE");
+  const [filterDateStart, setFilterDateStart] = useState<string>("");
+  const [filterDateEnd, setFilterDateEnd] = useState<string>("");
   const [sortBy, setSortBy] = useState<"NEWEST" | "OLDEST" | "NAME_ASC" | "RISK_HIGH">("NEWEST");
+  // State filter yang benar-benar diterapkan (hanya berubah saat tombol "Cari" diklik / Enter)
+  const [appliedFilters, setAppliedFilters] = useState<{
+    search: string;
+    unitMasuk: string;
+    screeningStatus: string;
+    statusPelayanan: string;
+    dateStart: string;
+    dateEnd: string;
+    sortBy: "NEWEST" | "OLDEST" | "NAME_ASC" | "RISK_HIGH";
+  }>({
+    search: "",
+    unitMasuk: "ALL",
+    screeningStatus: "ALL",
+    statusPelayanan: "ACTIVE",
+    dateStart: "",
+    dateEnd: "",
+    sortBy: "NEWEST",
+  });
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+
+  function handleApplyFilters() {
+    setAppliedFilters({
+      search: searchAdmQuery,
+      unitMasuk: filterUnitMasuk,
+      screeningStatus: filterScreeningStatus,
+      statusPelayanan: filterStatusPelayanan,
+      dateStart: filterDateStart,
+      dateEnd: filterDateEnd,
+      sortBy,
+    });
+    setCurrentPage(1);
+  }
+
+  function handleResetFilters() {
+    setSearchAdmQuery("");
+    setFilterUnitMasuk("ALL");
+    setFilterScreeningStatus("ALL");
+    setFilterStatusPelayanan("ACTIVE");
+    setFilterDateStart("");
+    setFilterDateEnd("");
+    setSortBy("NEWEST");
+    setAppliedFilters({
+      search: "",
+      unitMasuk: "ALL",
+      screeningStatus: "ALL",
+      statusPelayanan: "ACTIVE",
+      dateStart: "",
+      dateEnd: "",
+      sortBy: "NEWEST",
+    });
+    setCurrentPage(1);
+  }
+
+  const hasPendingFilterChanges =
+    searchAdmQuery !== appliedFilters.search ||
+    filterUnitMasuk !== appliedFilters.unitMasuk ||
+    filterScreeningStatus !== appliedFilters.screeningStatus ||
+    filterStatusPelayanan !== appliedFilters.statusPelayanan ||
+    filterDateStart !== appliedFilters.dateStart ||
+    filterDateEnd !== appliedFilters.dateEnd ||
+    sortBy !== appliedFilters.sortBy;
 
   // Notifications
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
@@ -490,15 +556,27 @@ export function PatientRegistrationView({
     );
   };
 
-  // Filter & Urutkan Daftar Pendaftaran Masuk RS
+  // Filter & Urutkan Daftar Pendaftaran Masuk RS (menggunakan appliedFilters agar ringan pada data besar)
   const filteredAdmissions = useMemo(() => {
     let result = admissions.filter((adm) => {
       // Filter status pelayanan
-      if (filterStatusPelayanan === "ACTIVE" && adm.status === "CLOSED") return false;
-      if (filterStatusPelayanan === "CLOSED" && adm.status !== "CLOSED") return false;
+      if (appliedFilters.statusPelayanan === "ACTIVE" && adm.status === "CLOSED") return false;
+      if (appliedFilters.statusPelayanan === "CLOSED" && adm.status !== "CLOSED") return false;
+
+      // Filter rentang tanggal masuk (Tanggal Mulai & Tanggal Selesai)
+      if (appliedFilters.dateStart || appliedFilters.dateEnd) {
+        const rawDate = adm.admission_date || adm.created_at;
+        const d = rawDate ? new Date(rawDate) : null;
+        if (!d || isNaN(d.getTime())) return false;
+        const localDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+          d.getDate()
+        ).padStart(2, "0")}`;
+        if (appliedFilters.dateStart && localDateStr < appliedFilters.dateStart) return false;
+        if (appliedFilters.dateEnd && localDateStr > appliedFilters.dateEnd) return false;
+      }
 
       // Filter Pencarian
-      const q = searchAdmQuery.trim().toLowerCase();
+      const q = appliedFilters.search.trim().toLowerCase();
       if (q) {
         const p = adm.patient;
         const match =
@@ -513,18 +591,18 @@ export function PatientRegistrationView({
       }
 
       // Filter Masuk Dari Mana (Unit)
-      if (filterUnitMasuk !== "ALL") {
-        if (filterUnitMasuk === "unit-igd-ponek") {
+      if (appliedFilters.unitMasuk !== "ALL") {
+        if (appliedFilters.unitMasuk === "unit-igd-ponek") {
           if (isPoliAdmission(adm)) return false;
-        } else if (filterUnitMasuk === "unit-poli") {
+        } else if (appliedFilters.unitMasuk === "unit-poli") {
           if (!isPoliAdmission(adm)) return false;
-        } else if (adm.unit_id !== filterUnitMasuk) {
+        } else if (adm.unit_id !== appliedFilters.unitMasuk) {
           return false;
         }
       }
 
       // Filter Status Skrining
-      if (filterScreeningStatus !== "ALL") {
+      if (appliedFilters.screeningStatus !== "ALL") {
         const peCat = adm.latest_pe_result?.category;
         const hppCat = adm.latest_hpp_result?.category;
         const isHigh = peCat === "HIGH" || hppCat === "HIGH";
@@ -532,22 +610,22 @@ export function PatientRegistrationView({
         const isLow = peCat === "LOW" && hppCat === "LOW";
         const isUnscreened = !peCat && !hppCat;
 
-        if (filterScreeningStatus === "HIGH" && !isHigh) return false;
-        if (filterScreeningStatus === "MODERATE" && !isMod) return false;
-        if (filterScreeningStatus === "LOW" && !isLow) return false;
-        if (filterScreeningStatus === "UNSCREENED" && !isUnscreened) return false;
+        if (appliedFilters.screeningStatus === "HIGH" && !isHigh) return false;
+        if (appliedFilters.screeningStatus === "MODERATE" && !isMod) return false;
+        if (appliedFilters.screeningStatus === "LOW" && !isLow) return false;
+        if (appliedFilters.screeningStatus === "UNSCREENED" && !isUnscreened) return false;
       }
 
       return true;
     });
 
-    if (sortBy === "NEWEST") {
+    if (appliedFilters.sortBy === "NEWEST") {
       result.sort((a, b) => new Date(b.admission_date).getTime() - new Date(a.admission_date).getTime());
-    } else if (sortBy === "OLDEST") {
+    } else if (appliedFilters.sortBy === "OLDEST") {
       result.sort((a, b) => new Date(a.admission_date).getTime() - new Date(b.admission_date).getTime());
-    } else if (sortBy === "NAME_ASC") {
+    } else if (appliedFilters.sortBy === "NAME_ASC") {
       result.sort((a, b) => (a.patient?.full_name || "").localeCompare(b.patient?.full_name || ""));
-    } else if (sortBy === "RISK_HIGH") {
+    } else if (appliedFilters.sortBy === "RISK_HIGH") {
       result.sort((a, b) => {
         const aHigh = a.latest_pe_result?.category === "HIGH" || a.latest_hpp_result?.category === "HIGH" ? 1 : 0;
         const bHigh = b.latest_pe_result?.category === "HIGH" || b.latest_hpp_result?.category === "HIGH" ? 1 : 0;
@@ -556,16 +634,23 @@ export function PatientRegistrationView({
     }
 
     return result;
-  }, [
-    admissions,
-    filterStatusPelayanan,
-    searchAdmQuery,
-    filterUnitMasuk,
-    filterAsalRujukan,
-    filterPenjamin,
-    filterScreeningStatus,
-    sortBy,
-  ]);
+  }, [admissions, appliedFilters]);
+
+  // Reset ke halaman 1 setiap appliedFilters atau jumlah baris berubah
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [appliedFilters, pageSize]);
+
+  // Data Pagination Tabel Pendaftaran
+  const totalFilteredAdm = filteredAdmissions.length;
+  const totalAdmPages = Math.max(1, Math.ceil(totalFilteredAdm / pageSize));
+  const safeAdmPage = Math.min(currentPage, totalAdmPages);
+  const admStartIndex = totalFilteredAdm === 0 ? 0 : (safeAdmPage - 1) * pageSize;
+  const admEndIndex = Math.min(admStartIndex + pageSize, totalFilteredAdm);
+  const paginatedAdmissions = useMemo(
+    () => filteredAdmissions.slice(admStartIndex, admStartIndex + pageSize),
+    [filteredAdmissions, admStartIndex, pageSize]
+  );
 
   // Statistik Cepat Pendaftaran (seluruh pendaftaran pasien lama maupun baru disinkronkan: VK IGD + Poli = Total Pendaftaran)
   const totalAdmCount = admissions.length;
@@ -1100,89 +1185,207 @@ export function PatientRegistrationView({
           </div>
         </div>
 
-        {/* BAR FILTER LENGKAP TAPI TERASA SIMPEL (REQUEST 7) */}
-        <div className="space-y-2.5">
-          {/* SEARCH INPUT */}
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={searchAdmQuery}
-              onChange={(e) => setSearchAdmQuery(e.target.value)}
-              placeholder="Cari berdasarkan No. RM, Nama Pasien, No. Admisi, Bidan, atau Diagnosa..."
-              className="w-full pl-10 pr-9 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-            />
-            {searchAdmQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchAdmQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+        {/* TOOLBAR FILTER RINGKAS & ERGONOMIS */}
+        <div className="rounded-xl border border-slate-200/80 dark:border-blue-900/60 bg-slate-50/80 dark:bg-slate-900/50 p-2.5 space-y-2">
+          {/* BARIS 1: PENCARIAN + RENTANG TANGGAL TERPADU */}
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
+            {/* SEARCH INPUT (LEBAR PROPORSIONAL, TIDAK MELEBAR PENUH) */}
+            <div className="relative w-full lg:w-[290px] xl:w-[340px] shrink-0">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                value={searchAdmQuery}
+                onChange={(e) => setSearchAdmQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleApplyFilters();
+                  }
+                }}
+                placeholder="Cari No. RM, Nama, Admisi, Bidan..."
+                className="w-full h-9 pl-9 pr-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0c183a] text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              />
+              {searchAdmQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchAdmQuery("")}
+                  title="Bersihkan kata kunci"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* RENTANG TANGGAL TERPADU (DARI - SAMPAI) */}
+            <div className="inline-flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-h-9 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0c183a] shrink-0">
+              <Calendar className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                Tanggal:
+              </span>
+              <input
+                type="date"
+                value={filterDateStart}
+                onChange={(e) => setFilterDateStart(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleApplyFilters();
+                  }
+                }}
+                title="Tanggal Mulai Pendaftaran"
+                aria-label="Tanggal Mulai"
+                className="bg-white dark:bg-[#0c183a] text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer px-1"
+              />
+              <span className="text-[11px] font-semibold text-slate-400 select-none">s/d</span>
+              <input
+                type="date"
+                value={filterDateEnd}
+                min={filterDateStart || undefined}
+                onChange={(e) => setFilterDateEnd(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleApplyFilters();
+                  }
+                }}
+                title="Tanggal Selesai Pendaftaran"
+                aria-label="Tanggal Selesai"
+                className="bg-white dark:bg-[#0c183a] text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer px-1"
+              />
+              {(filterDateStart || filterDateEnd) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterDateStart("");
+                    setFilterDateEnd("");
+                  }}
+                  title="Hapus rentang tanggal"
+                  className="ml-0.5 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* BARIS DROPDOWN FILTER (DISESUAIKAN DENGAN INPUTAN) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-            {/* Filter Masuk Dari Mana (Unit: IGD / Rajal) */}
-            <div>
-              <span className="block text-[10px] font-bold text-slate-500 mb-0.5">Masuk Dari Mana:</span>
+          {/* BARIS 2: CHIP DROPDOWN FILTER RINGKAS (PROPORSIONAL & TIDAK MELEBAR) */}
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/80 text-xs">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5">
+              <Filter className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+              <span>Filter:</span>
+            </span>
+
+            {/* Filter Unit */}
+            <label
+              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border transition-colors ${
+                filterUnitMasuk !== "ALL"
+                  ? "border-blue-300 dark:border-blue-700 bg-blue-50/60 dark:bg-blue-950/40"
+                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0c183a]"
+              }`}
+            >
+              <span className="text-[11px] font-semibold text-slate-400">Unit:</span>
               <select
                 value={filterUnitMasuk}
                 onChange={(e) => setFilterUnitMasuk(e.target.value)}
-                className="w-full py-1.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c183a] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="bg-transparent dark:bg-[#0c183a] text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
               >
                 <option value="ALL">Semua Unit</option>
                 <option value="unit-igd-ponek">IGD</option>
-                <option value="unit-poli">Rawat Jalan (Rajal)</option>
+                <option value="unit-poli">Rawat Jalan</option>
               </select>
-            </div>
+            </label>
 
-            {/* Filter Status Skrining */}
-            <div>
-              <span className="block text-[10px] font-bold text-slate-500 mb-0.5">Hasil Skrining:</span>
+            {/* Filter Hasil Skrining */}
+            <label
+              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border transition-colors ${
+                filterScreeningStatus !== "ALL"
+                  ? "border-blue-300 dark:border-blue-700 bg-blue-50/60 dark:bg-blue-950/40"
+                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0c183a]"
+              }`}
+            >
+              <span className="text-[11px] font-semibold text-slate-400">Skrining:</span>
               <select
                 value={filterScreeningStatus}
                 onChange={(e) => setFilterScreeningStatus(e.target.value)}
-                className="w-full py-1.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c183a] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="bg-transparent dark:bg-[#0c183a] text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
               >
                 <option value="ALL">Semua Skrining</option>
-                <option value="HIGH">Risiko Tinggi (Merah)</option>
-                <option value="MODERATE">Risiko Sedang (Kuning)</option>
-                <option value="LOW">Risiko Rendah (Hijau)</option>
+                <option value="HIGH">Risiko Tinggi</option>
+                <option value="MODERATE">Risiko Sedang</option>
+                <option value="LOW">Risiko Rendah</option>
                 <option value="UNSCREENED">Belum Diskrining</option>
               </select>
-            </div>
+            </label>
 
             {/* Filter Status Pelayanan */}
-            <div>
-              <span className="block text-[10px] font-bold text-slate-500 mb-0.5">Status Pelayanan:</span>
+            <label
+              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border transition-colors ${
+                filterStatusPelayanan !== "ACTIVE"
+                  ? "border-blue-300 dark:border-blue-700 bg-blue-50/60 dark:bg-blue-950/40"
+                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0c183a]"
+              }`}
+            >
+              <span className="text-[11px] font-semibold text-slate-400">Status:</span>
               <select
                 value={filterStatusPelayanan}
                 onChange={(e) => setFilterStatusPelayanan(e.target.value)}
-                className="w-full py-1.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c183a] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="bg-transparent dark:bg-[#0c183a] text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
               >
                 <option value="ACTIVE">Pelayanan Aktif</option>
-                <option value="CLOSED">Selesai / Pulang (RPP)</option>
+                <option value="CLOSED">Selesai / Pulang</option>
                 <option value="ALL">Semua Status</option>
               </select>
-            </div>
+            </label>
+
+            <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
 
             {/* Urutan */}
-            <div>
-              <span className="block text-[10px] font-bold text-slate-500 mb-0.5">Urutan:</span>
+            <label className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0c183a]">
+              <span className="text-[11px] font-semibold text-slate-400">Urutan:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="w-full py-1.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c183a] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="bg-transparent dark:bg-[#0c183a] text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-hidden cursor-pointer"
               >
                 <option value="NEWEST">Terbaru Masuk</option>
                 <option value="OLDEST">Terlama Masuk</option>
                 <option value="NAME_ASC">Nama Pasien A-Z</option>
                 <option value="RISK_HIGH">Prioritas Risiko Tinggi</option>
               </select>
+            </label>
+
+            {/* TOMBOL CARI & RESET */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleApplyFilters}
+                className={`relative h-8 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-lg bg-[#1d4ed8] hover:bg-[#1e40af] text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer ${
+                  hasPendingFilterChanges ? "ring-2 ring-blue-400/60 shadow-blue-600/25" : ""
+                }`}
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>Cari</span>
+                {hasPendingFilterChanges && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300 animate-pulse" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                title="Reset semua filter ke awal"
+                className="h-8 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset</span>
+              </button>
             </div>
+
+            {hasPendingFilterChanges && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                Klik &ldquo;Cari&rdquo; untuk menerapkan filter
+              </span>
+            )}
           </div>
         </div>
 
@@ -1216,7 +1419,7 @@ export function PatientRegistrationView({
                     </td>
                   </tr>
                 ) : (
-                  filteredAdmissions.map((adm) => {
+                  paginatedAdmissions.map((adm) => {
                     const pat = adm.patient;
                     const peCat = adm.latest_pe_result?.category;
                     const hppCat = adm.latest_hpp_result?.category;
@@ -1389,6 +1592,97 @@ export function PatientRegistrationView({
             </table>
           </div>
         </div>
+
+        {/* PAGINATION BAR TABEL PENDAFTARAN PASIEN */}
+        {totalFilteredAdm > 0 && (
+          <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
+              <span>
+                Menampilkan{" "}
+                <strong className="font-mono text-slate-900 dark:text-white">
+                  {admStartIndex + 1}–{admEndIndex}
+                </strong>{" "}
+                dari{" "}
+                <strong className="font-mono text-slate-900 dark:text-white">
+                  {totalFilteredAdm}
+                </strong>{" "}
+                kunjungan
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-400">Baris:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 self-start sm:self-auto">
+              <button
+                type="button"
+                disabled={safeAdmPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Prev</span>
+              </button>
+
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalAdmPages }, (_, i) => i + 1)
+                  .filter(
+                    (page) =>
+                      page === 1 ||
+                      page === totalAdmPages ||
+                      Math.abs(page - safeAdmPage) <= 1
+                  )
+                  .reduce<(number | "ellipsis")[]>((acc, page, idx, arr) => {
+                    if (idx > 0 && page - arr[idx - 1] > 1) {
+                      acc.push("ellipsis");
+                    }
+                    acc.push(page);
+                    return acc;
+                  }, [])
+                  .map((item, idx) =>
+                    item === "ellipsis" ? (
+                      <span key={`el-${idx}`} className="px-1 text-slate-400">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setCurrentPage(item)}
+                        className={`h-8 min-w-[32px] px-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+                          item === safeAdmPage
+                            ? "bg-[#1d4ed8] text-white shadow-sm shadow-blue-600/25"
+                            : "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-700"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+              </div>
+
+              <button
+                type="button"
+                disabled={safeAdmPage >= totalAdmPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalAdmPages, p + 1))}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <span>Next</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ============================================================== */}
