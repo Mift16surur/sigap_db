@@ -415,33 +415,74 @@ export function generateClinicalSummaryPdf(db: SigapDatabase, admissionId: strin
   doc.currentY += 60;
 
   // =========================================================================
-  // LEMBAR PENGESAHAN DOKTER DPJP & BIDAN (DATA ASLI)
+  // LEMBAR PENGESAHAN BIDAN/PERAWAT (& DOKTER DPJP JIKA IKUT INPUT)
   // =========================================================================
   doc.checkPageBreak(75);
   const signY = doc.currentY + 12;
   const halfW = w / 2;
 
-  // Bidan Penerima
-  doc.drawText("Bidan / Perawat Pelaksana,", m + 20, signY, { fontSize: 8.5, color: [0.4, 0.4, 0.4] });
-  doc.drawText((adm.receiving_midwife_name || "Bidan Koordinator PONEK").toUpperCase(), m + 20, signY + 48, {
-    fontSize: 9,
-    bold: true,
-    color: [0.1, 0.1, 0.15],
-  });
-  doc.drawLine(m + 20, signY + 50, m + 200, signY + 50, { strokeColor: [0.3, 0.3, 0.3], lineWidth: 0.8 });
-  doc.drawText("SIPB / NIP Terdaftar", m + 20, signY + 59, { fontSize: 7.5, color: [0.5, 0.5, 0.5] });
+  const doctorIds = new Set(
+    db.users.filter((u) => u.role_id === "DOKTER").map((u) => u.user_id)
+  );
+  const hasDoctorInput =
+    doctorIds.has(adm.created_by) ||
+    db.pe_screenings.some((s) => s.admission_id === adm.admission_id && doctorIds.has(s.assessor_id)) ||
+    db.hpp_screenings.some((s) => s.admission_id === adm.admission_id && doctorIds.has(s.assessor_id)) ||
+    db.lab_results.some((l) => l.admission_id === adm.admission_id && doctorIds.has(l.recorded_by)) ||
+    db.monitoring_records.some((m) => m.admission_id === adm.admission_id && doctorIds.has(m.recorded_by)) ||
+    db.blood_loss_records.some((b) => b.admission_id === adm.admission_id && doctorIds.has(b.assessor_id)) ||
+    db.clinical_actions.some(
+      (a) => a.admission_id === adm.admission_id && a.performed_by && doctorIds.has(a.performed_by)
+    ) ||
+    db.sbar_reports.some(
+      (sb) =>
+        sb.admission_id === adm.admission_id &&
+        (doctorIds.has(sb.created_by) || Boolean(sb.doctor_feedback_response?.trim()))
+    ) ||
+    db.audit_logs.some(
+      (log) =>
+        log.user_role === "DOKTER" &&
+        (log.entity_id === adm.admission_id ||
+          (adm.admission_code && log.change_summary?.includes(adm.admission_code)))
+    );
 
-  // Dokter DPJP
-  const datePulangStr = adm.discharge_at ? new Date(adm.discharge_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  doc.drawText(`Banyumas, ${datePulangStr}`, m + halfW + 20, signY - 8, { fontSize: 8, color: [0.4, 0.4, 0.4] });
-  doc.drawText("Dokter Penanggung Jawab Pelayanan (DPJP),", m + halfW + 20, signY, { fontSize: 8.5, color: [0.4, 0.4, 0.4] });
-  doc.drawText((adm.attending_doctor_name || "dr. Spesialis Obstetri & Ginekologi").toUpperCase(), m + halfW + 20, signY + 48, {
-    fontSize: 9,
-    bold: true,
-    color: [0.1, 0.1, 0.15],
-  });
-  doc.drawLine(m + halfW + 20, signY + 50, m + halfW + 210, signY + 50, { strokeColor: [0.3, 0.3, 0.3], lineWidth: 0.8 });
-  doc.drawText("SIP / DPJP Obstetri", m + halfW + 20, signY + 59, { fontSize: 7.5, color: [0.5, 0.5, 0.5] });
+  const datePulangStr = adm.discharge_at
+    ? new Date(adm.discharge_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })
+    : new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+
+  if (hasDoctorInput) {
+    // Bidan Penerima (Kiri)
+    doc.drawText("Bidan / Perawat Pelaksana,", m + 20, signY, { fontSize: 8.5, color: [0.4, 0.4, 0.4] });
+    doc.drawText((adm.receiving_midwife_name || "Bidan Koordinator PONEK").toUpperCase(), m + 20, signY + 48, {
+      fontSize: 9,
+      bold: true,
+      color: [0.1, 0.1, 0.15],
+    });
+    doc.drawLine(m + 20, signY + 50, m + 200, signY + 50, { strokeColor: [0.3, 0.3, 0.3], lineWidth: 0.8 });
+    doc.drawText("SIPB / NIP Terdaftar", m + 20, signY + 59, { fontSize: 7.5, color: [0.5, 0.5, 0.5] });
+
+    // Dokter DPJP (Kanan)
+    doc.drawText(`Banyumas, ${datePulangStr}`, m + halfW + 20, signY - 8, { fontSize: 8, color: [0.4, 0.4, 0.4] });
+    doc.drawText("Dokter Penanggung Jawab Pelayanan (DPJP),", m + halfW + 20, signY, { fontSize: 8.5, color: [0.4, 0.4, 0.4] });
+    doc.drawText((adm.attending_doctor_name || "dr. Spesialis Obstetri & Ginekologi").toUpperCase(), m + halfW + 20, signY + 48, {
+      fontSize: 9,
+      bold: true,
+      color: [0.1, 0.1, 0.15],
+    });
+    doc.drawLine(m + halfW + 20, signY + 50, m + halfW + 210, signY + 50, { strokeColor: [0.3, 0.3, 0.3], lineWidth: 0.8 });
+    doc.drawText("SIP / DPJP Obstetri", m + halfW + 20, signY + 59, { fontSize: 7.5, color: [0.5, 0.5, 0.5] });
+  } else {
+    // Hanya Bidan / Perawat Pelaksana di posisi kanan (seperti posisi DPJP)
+    doc.drawText(`Banyumas, ${datePulangStr}`, m + halfW + 20, signY - 8, { fontSize: 8, color: [0.4, 0.4, 0.4] });
+    doc.drawText("Bidan / Perawat Pelaksana,", m + halfW + 20, signY, { fontSize: 8.5, color: [0.4, 0.4, 0.4] });
+    doc.drawText((adm.receiving_midwife_name || "Bidan Koordinator PONEK").toUpperCase(), m + halfW + 20, signY + 48, {
+      fontSize: 9,
+      bold: true,
+      color: [0.1, 0.1, 0.15],
+    });
+    doc.drawLine(m + halfW + 20, signY + 50, m + halfW + 210, signY + 50, { strokeColor: [0.3, 0.3, 0.3], lineWidth: 0.8 });
+    doc.drawText("SIPB / NIP Terdaftar", m + halfW + 20, signY + 59, { fontSize: 7.5, color: [0.5, 0.5, 0.5] });
+  }
 
   const pdfBuffer = doc.toBuffer();
   const safeName = (patient?.full_name || "Pasien").replace(/[^a-zA-Z0-9]/g, "_");
