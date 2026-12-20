@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
 import {
   appendAuditLog,
-  getDb,
+  getDbAsync,
   resolveRequestUser,
-  saveDb,
+  saveDbAsync,
   verifyRolePermission,
 } from "@/lib/store";
 import { ClinicalProtocol } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function POST(req: Request) {
-  const db = getDb();
+  const db = await getDbAsync();
   const { userId, user } = resolveRequestUser(req, db);
   const body = await req.json();
   const { action } = body;
@@ -75,7 +78,7 @@ export async function POST(req: Request) {
       protocolVersionRef: newProtocol.version,
     });
 
-    saveDb(db);
+    await saveDbAsync(db);
     return NextResponse.json({
       ok: true,
       protocol: newProtocol,
@@ -108,7 +111,7 @@ export async function POST(req: Request) {
       }.`,
     });
 
-    saveDb(db);
+    await saveDbAsync(db);
     return NextResponse.json({
       ok: true,
       system_settings: db.system_settings,
@@ -143,7 +146,7 @@ export async function POST(req: Request) {
       submitted_at: now,
     };
     db.sus_responses.unshift(entry);
-    saveDb(db);
+    await saveDbAsync(db);
     return NextResponse.json({ ok: true, sus_entry: entry });
   }
 

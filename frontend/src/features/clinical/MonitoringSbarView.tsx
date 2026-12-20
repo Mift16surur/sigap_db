@@ -1,21 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Activity,
   AlertOctagon,
+  Check,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   Copy,
   Droplets,
   ExternalLink,
   FileText,
+  HeartPulse,
   History,
   MessageSquareWarning,
   PhoneCall,
   Plus,
   Printer,
+  RefreshCw,
+  Search,
   Send,
+  Users,
 } from "lucide-react";
 import { apiRequest, EnrichedAdmission } from "@/services/api-client";
 import { RiskCategoryBadge } from "@/components/common/StatusBadge";
@@ -28,7 +34,398 @@ import type {
   UserRole,
 } from "@/types";
 
+function isRajalAdmission(adm: EnrichedAdmission): boolean {
+  const unitName = (adm.unit?.name || adm.unit_name || "").toLowerCase();
+  const asal = (adm.asal_rujukan || "").toLowerCase();
+  return (
+    adm.unit_id === "unit-poli" ||
+    unitName.includes("poli") ||
+    unitName.includes("rajal") ||
+    unitName.includes("rawat jalan") ||
+    asal.includes("poli") ||
+    asal.includes("rajal") ||
+    asal.includes("rawat jalan")
+  );
+}
+
 export function MonitoringSbarView({
+  admission,
+  activeAdmissions = [],
+  onSelectAdmission,
+  db,
+  activeProtocol,
+  currentUserId,
+  currentUserRole,
+  onRefresh,
+  onNavigateToMaster,
+  onNavigateToRegistration,
+}: {
+  admission?: EnrichedAdmission;
+  activeAdmissions?: EnrichedAdmission[];
+  onSelectAdmission?: (admissionId: string) => void;
+  db: SigapDatabase;
+  activeProtocol: ClinicalProtocol;
+  currentUserId: string;
+  currentUserRole: UserRole;
+  onRefresh: () => Promise<void>;
+  onNavigateToMaster?: () => void;
+  onNavigateToRegistration?: () => void;
+}) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [patientTypeFilter, setPatientTypeFilter] = useState<"ALL" | "IGD" | "RAJAL">("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 5;
+
+  const filteredAdmissions = useMemo(() => {
+    return activeAdmissions.filter((adm) => {
+      const q = searchQuery.toLowerCase().trim();
+      const matchSearch =
+        !q ||
+        adm.patient?.full_name?.toLowerCase().includes(q) ||
+        adm.patient?.mrn?.toLowerCase().includes(q) ||
+        adm.admission_code?.toLowerCase().includes(q);
+      const isRajal = isRajalAdmission(adm);
+      let matchType = true;
+      if (patientTypeFilter === "IGD") matchType = !isRajal;
+      if (patientTypeFilter === "RAJAL") matchType = isRajal;
+      return matchSearch && matchType;
+    });
+  }, [activeAdmissions, searchQuery, patientTypeFilter]);
+
+  const totalItems = filteredAdmissions.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const paginatedAdmissions = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredAdmissions.slice(start, start + pageSize);
+  }, [filteredAdmissions, currentPage, pageSize]);
+
+  return (
+    <div className="flex flex-col xl:flex-row gap-3.5 items-start w-full">
+      {/* KOLOM KIRI: DAFTAR PASIEN COMPACT */}
+      <div className="w-full xl:w-[235px] 2xl:w-[245px] shrink-0 rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 shadow-sm overflow-hidden flex flex-col">
+        {/* Header Biru "Daftar Pasien" */}
+        <div className="bg-[#2457d6] text-white px-3 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-6 rounded-lg bg-white/20 flex items-center justify-center">
+              <Users className="h-3.5 w-3.5 text-white" />
+            </div>
+            <span className="font-bold text-xs tracking-wide">Daftar Pasien</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onRefresh()}
+            className="p-1 rounded-lg hover:bg-white/10 text-white/90 hover:text-white transition-colors cursor-pointer"
+            title="Muat ulang daftar pasien"
+          >
+            <RefreshCw className="h-3 w-3" />
+          </button>
+        </div>
+
+        {/* Input Pencarian & Filter Pill */}
+        <div className="p-2.5 border-b border-blue-100 dark:border-blue-900/60 space-y-2 bg-blue-50/20 dark:bg-slate-800/30">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2 h-3 w-3 text-blue-500" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Cari No. RM / nama..."
+              className="w-full rounded-lg border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 pl-7 pr-2.5 py-1 text-[11px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setPatientTypeFilter("ALL");
+                setCurrentPage(1);
+              }}
+              className={`py-1 rounded-md text-center transition-all duration-200 active:scale-95 cursor-pointer ${
+                patientTypeFilter === "ALL"
+                  ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-bold"
+                  : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 hover:text-blue-600"
+              }`}
+            >
+              Semua <span className="opacity-75 text-[9px]">({activeAdmissions.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPatientTypeFilter("IGD");
+                setCurrentPage(1);
+              }}
+              className={`py-1 rounded-md text-center transition-all duration-200 active:scale-95 cursor-pointer ${
+                patientTypeFilter === "IGD"
+                  ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-bold"
+                  : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 hover:text-blue-600"
+              }`}
+            >
+              IGD{" "}
+              <span className="opacity-75 text-[9px]">
+                ({activeAdmissions.filter((a) => !isRajalAdmission(a)).length})
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPatientTypeFilter("RAJAL");
+                setCurrentPage(1);
+              }}
+              className={`py-1 rounded-md text-center transition-all duration-200 active:scale-95 cursor-pointer ${
+                patientTypeFilter === "RAJAL"
+                  ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-bold"
+                  : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 hover:text-blue-600"
+              }`}
+            >
+              Rajal{" "}
+              <span className="opacity-75 text-[9px]">
+                ({activeAdmissions.filter((a) => isRajalAdmission(a)).length})
+              </span>
+            </button>
+          </div>
+          <div className="text-[10px] text-slate-400 font-medium px-0.5">
+            Menampilkan {paginatedAdmissions.length} dari {totalItems} pasien
+          </div>
+        </div>
+
+        {/* List Card Pasien */}
+        <div className="divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[580px] overflow-y-auto">
+          {paginatedAdmissions.length === 0 ? (
+            <div className="p-6 text-center text-[11px] text-slate-400">
+              Tidak ada pasien aktif yang sesuai kriteria pencarian.
+            </div>
+          ) : (
+            paginatedAdmissions.map((adm) => {
+              const isSelected = adm.admission_id === admission?.admission_id;
+              const isRajal = isRajalAdmission(adm);
+              const patientName = adm.patient?.full_name || "Pasien";
+              const initial = patientName.charAt(0).toUpperCase();
+              const hasPeScreened = Boolean(
+                adm.latest_pe_result?.category ||
+                  (adm.pe_screening &&
+                    (adm.pe_screening.status === "COMPLETED" ||
+                      adm.pe_screening.status === "NEEDS_REVIEW"))
+              );
+              const hasHppScreened = Boolean(
+                adm.latest_hpp_result?.category ||
+                  (adm.hpp_screening &&
+                    (adm.hpp_screening.status === "COMPLETED" ||
+                      adm.hpp_screening.status === "NEEDS_REVIEW"))
+              );
+
+              return (
+                <div
+                  key={adm.admission_id}
+                  onClick={() => onSelectAdmission?.(adm.admission_id)}
+                  className={`p-2.5 cursor-pointer transition-all duration-200 ease-out border-l-[5px] select-none active:scale-[0.98] ${
+                    isSelected
+                      ? "border-l-blue-600 bg-gradient-to-r from-blue-100/90 via-blue-50 to-indigo-50/70 dark:from-blue-950/80 dark:via-blue-900/50 dark:to-slate-900 shadow-sm ring-1 ring-blue-300/80 dark:ring-blue-700/80"
+                      : "border-l-transparent bg-white dark:bg-slate-900 hover:bg-blue-50/40 dark:hover:bg-slate-800/50 hover:border-l-blue-300 dark:hover:border-l-blue-700"
+                  }`}
+                >
+                  <div className="flex items-start gap-2">
+                    <div
+                      className={`h-7 w-7 shrink-0 rounded-full flex items-center justify-center font-bold text-[11px] transition-all duration-200 ${
+                        isSelected
+                          ? "bg-blue-600 text-white shadow-sm shadow-blue-500/30 ring-2 ring-blue-300/70 dark:ring-blue-500/50"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                      }`}
+                    >
+                      {initial}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`text-[11px] uppercase truncate transition-colors ${
+                            isSelected
+                              ? "font-bold text-blue-950 dark:text-blue-100 tracking-tight"
+                              : "font-bold text-slate-800 dark:text-slate-200"
+                          }`}
+                        >
+                          {patientName}
+                        </span>
+                        {isSelected && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-blue-600 text-white shadow-2xs shrink-0">
+                            <Check className="h-2 w-2 stroke-[3]" />
+                            <span>Aktif</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                          RM {adm.patient?.mrn || "-"}
+                        </span>{" "}
+                        • {adm.patient?.age_years || "-"} Th
+                      </div>
+
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Dari:{" "}
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {isRajal ? "Rawat Jalan" : "IGD"}
+                        </span>
+                      </div>
+
+                      {/* Badge Hasil Skrining PE & HPP Sekaligus + Ikon PE / HPP */}
+                      <div className="mt-1.5 flex items-center justify-between gap-1 pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                        {adm.latest_pe_result || adm.latest_hpp_result ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {[
+                              { label: "PE", res: adm.latest_pe_result },
+                              { label: "HPP", res: adm.latest_hpp_result },
+                            ]
+                              .filter((item) => Boolean(item.res))
+                              .map((item) => {
+                                const cat = item.res!.category;
+                                const badgeClass =
+                                  cat === "HIGH"
+                                    ? "bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200"
+                                    : cat === "MODERATE"
+                                    ? "bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200"
+                                    : "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200";
+                                const riskText =
+                                  cat === "HIGH" ? "TINGGI" : cat === "MODERATE" ? "SEDANG" : "RENDAH";
+                                return (
+                                  <span
+                                    key={item.label}
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide ${badgeClass}`}
+                                  >
+                                    {item.label}: {riskText}
+                                  </span>
+                                );
+                              })}
+                          </div>
+                        ) : (
+                          <span className="text-[9px] font-medium text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                            <Clock className="h-2.5 w-2.5" />
+                            Belum diskrining
+                          </span>
+                        )}
+
+                        {(hasPeScreened || hasHppScreened) && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            {hasPeScreened && (
+                              <span
+                                title="Sudah Skrining PE"
+                                className="relative group/pe inline-flex h-5 w-5 items-center justify-center rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
+                              >
+                                <HeartPulse className="h-3 w-3" />
+                                <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 hidden group-hover/pe:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white shadow-md z-20">
+                                  Sudah Skrining PE
+                                </span>
+                              </span>
+                            )}
+                            {hasHppScreened && (
+                              <span
+                                title="Sudah Skrining HPP"
+                                className="relative group/hpp inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800"
+                              >
+                                <Droplets className="h-3 w-3" />
+                                <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 hidden group-hover/hpp:block whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white shadow-md z-20">
+                                  Sudah Skrining HPP
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Footer Pagination Kolom Kiri */}
+        <div className="px-2.5 py-2 border-t border-blue-100 dark:border-blue-900/60 bg-blue-50/30 dark:bg-slate-800/40 flex items-center justify-between text-[10px] text-slate-500">
+          <span>
+            Hal {currentPage}/{totalPages} • Total {totalItems}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[10px] font-semibold disabled:opacity-40 cursor-pointer"
+            >
+              &lt; Prev
+            </button>
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="px-1.5 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[10px] font-semibold disabled:opacity-40 cursor-pointer"
+            >
+              Next &gt;
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* KOLOM KANAN: PANEL MONITORING TTV, PERDARAHAN & SBAR */}
+      <div className="flex-1 min-w-0 w-full">
+        {admission ? (
+          <MonitoringSbarPatientPanel
+            key={`mon-${admission.admission_id}`}
+            admission={admission}
+            db={db}
+            activeProtocol={activeProtocol}
+            currentUserId={currentUserId}
+            currentUserRole={currentUserRole}
+            onRefresh={onRefresh}
+          />
+        ) : (
+          <div className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 p-12 text-center space-y-3">
+            <div className="h-12 w-12 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 flex items-center justify-center mx-auto">
+              <Activity className="h-6 w-6" />
+            </div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {activeAdmissions.length > 0
+                ? "Pilih Pasien di Daftar Sebelah Kiri"
+                : "Belum Ada Pasien Aktif untuk Monitoring TTV & SBAR"}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              {activeAdmissions.length > 0
+                ? "Klik salah satu pasien pada Daftar Pasien untuk membuka formulir Monitoring TTV, Kehilangan Darah Kumulatif, Checklist, dan Eskalasi SBAR."
+                : "Silakan daftarkan pasien terlebih dahulu melalui menu Master Pasien dan Pendaftaran Pasien."}
+            </p>
+            {activeAdmissions.length === 0 && (onNavigateToMaster || onNavigateToRegistration) && (
+              <div className="flex items-center justify-center gap-2 pt-2">
+                {onNavigateToMaster && (
+                  <button
+                    type="button"
+                    onClick={onNavigateToMaster}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Users className="h-3.5 w-3.5 text-blue-600" />
+                    <span>Master Pasien</span>
+                  </button>
+                )}
+                {onNavigateToRegistration && (
+                  <button
+                    type="button"
+                    onClick={onNavigateToRegistration}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1d4ed8] px-4 text-xs font-bold text-white hover:bg-[#1e40af] shadow-sm cursor-pointer"
+                  >
+                    <span>Pendaftaran Pasien</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MonitoringSbarPatientPanel({
   admission,
   db,
   activeProtocol,
@@ -45,7 +442,7 @@ export function MonitoringSbarView({
 }) {
   const [subTab, setSubTab] = useState<
     "CHECKLIST" | "BLOOD_LOSS" | "VITALS" | "SBAR" | "HISTORY"
-  >("CHECKLIST");
+  >("VITALS");
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -92,8 +489,8 @@ export function MonitoringSbarView({
       ? bloodLossList[bloodLossList.length - 1].cumulative_volume_ml
       : 0;
 
-  // Form Kehilangan Darah (FR-15)
-  const [blVolume, setBlVolume] = useState<number>(200);
+  // Form Kehilangan Darah (Kosong secara default agar tidak salah simpan angka bawaan)
+  const [blVolume, setBlVolume] = useState<string>("");
   const [blMethod, setBlMethod] = useState<BloodLossMethod>(
     "GRADUATED_DRAPE_UNDERBUTTOCK"
   );
@@ -109,21 +506,35 @@ export function MonitoringSbarView({
   >("PERVAGINAM");
   const [blNotes, setBlNotes] = useState<string>("");
 
-  // Form Monitoring Tanda Vital (FR-14)
-  const [monSbp, setMonSbp] = useState<number>(118);
-  const [monDbp, setMonDbp] = useState<number>(76);
-  const [monHr, setMonHr] = useState<number>(88);
-  const [monRr, setMonRr] = useState<number>(20);
-  const [monTemp, setMonTemp] = useState<number>(36.7);
-  const [monSpo2, setMonSpo2] = useState<number>(99);
+  // Form Monitoring Tanda Vital (Kosong secara default & auto-reset setelah simpan)
+  const [monSbp, setMonSbp] = useState<string>("");
+  const [monDbp, setMonDbp] = useState<string>("");
+  const [monHr, setMonHr] = useState<string>("");
+  const [monRr, setMonRr] = useState<string>("");
+  const [monTemp, setMonTemp] = useState<string>("");
+  const [monSpo2, setMonSpo2] = useState<string>("");
   const [monTonus, setMonTonus] = useState<
     "KERAS_BAIK" | "LEMBIK_ATONIA" | "TIDAK_RELEVAN_ANTEPARTUM"
   >("KERAS_BAIK");
   const [monReflex, setMonReflex] = useState<
     "NORMAL_POSITIF" | "HIPERREFLEKSIA" | "NEGATIF_HILANG" | "BELUM_DIPERIKSA"
   >("NORMAL_POSITIF");
-  const [monUrine, setMonUrine] = useState<number>(55);
+  const [monUrine, setMonUrine] = useState<string>("");
   const [monNotes, setMonNotes] = useState<string>("");
+
+  const isRajalAdmission = (adm: EnrichedAdmission) => {
+    const unitName = (adm.unit?.name || adm.unit_name || "").toLowerCase();
+    const asal = (adm.asal_rujukan || "").toLowerCase();
+    return (
+      adm.unit_id === "unit-poli" ||
+      unitName.includes("poli") ||
+      unitName.includes("rajal") ||
+      unitName.includes("rawat jalan") ||
+      asal.includes("poli") ||
+      asal.includes("rajal") ||
+      asal.includes("rawat jalan")
+    );
+  };
 
   // Form SBAR Otomatis + Verifikasi Petugas (FR-16)
   const latestPe = admission.latest_pe_result;
@@ -213,6 +624,11 @@ export function MonitoringSbarView({
   }
 
   async function handleAddBloodLoss() {
+    const vol = Number(blVolume);
+    if (!blVolume || isNaN(vol) || vol <= 0) {
+      setErrorMsg("Masukkan volume kehilangan darah (mL) yang valid terlebih dahulu.");
+      return;
+    }
     setErrorMsg(null);
     setFeedbackMsg(null);
     setSubmitting(true);
@@ -223,7 +639,7 @@ export function MonitoringSbarView({
         body: {
           action: "ADD_BLOOD_LOSS_RECORD",
           admission_id: admission.admission_id,
-          volume_ml: blVolume,
+          volume_ml: vol,
           method: blMethod,
           phase: blPhase,
           delivery_mode_context: blDeliveryContext,
@@ -231,9 +647,10 @@ export function MonitoringSbarView({
         },
       });
       await onRefresh();
+      setBlVolume("");
       setBlNotes("");
       setFeedbackMsg(
-        `Rekaman perdarahan +${blVolume} mL berhasil dicatat. Total Kumulatif: ${res.cumulative_volume_ml} mL.${
+        `Rekaman perdarahan +${vol} mL berhasil dicatat. Total Kumulatif: ${res.cumulative_volume_ml} mL.${
           res.alert ? ` [${res.alert.title}]` : ""
         }`
       );
@@ -245,6 +662,13 @@ export function MonitoringSbarView({
   }
 
   async function handleAddVitalMonitoring() {
+    const sbp = Number(monSbp);
+    const dbp = Number(monDbp);
+    const hr = Number(monHr);
+    if (!monSbp || !monDbp || !monHr || sbp <= 0 || dbp <= 0 || hr <= 0) {
+      setErrorMsg("Isi minimal TD Sistolik, TD Diastolik, dan Nadi (HR) terlebih dahulu.");
+      return;
+    }
     setErrorMsg(null);
     setFeedbackMsg(null);
     setSubmitting(true);
@@ -255,19 +679,26 @@ export function MonitoringSbarView({
         body: {
           action: "ADD_MONITORING_RECORD",
           admission_id: admission.admission_id,
-          systolic: monSbp,
-          diastolic: monDbp,
-          heart_rate: monHr,
-          respiratory_rate: monRr,
-          temperature_c: monTemp,
-          spo2_percent: monSpo2,
+          systolic: sbp,
+          diastolic: dbp,
+          heart_rate: hr,
+          respiratory_rate: monRr ? Number(monRr) : undefined,
+          temperature_c: monTemp ? Number(monTemp) : undefined,
+          spo2_percent: monSpo2 ? Number(monSpo2) : undefined,
           uterine_tonus: monTonus,
           patellar_reflex: monReflex,
-          urine_output_ml_per_hour: monUrine,
+          urine_output_ml_per_hour: monUrine ? Number(monUrine) : undefined,
           notes: monNotes,
         },
       });
       await onRefresh();
+      setMonSbp("");
+      setMonDbp("");
+      setMonHr("");
+      setMonRr("");
+      setMonTemp("");
+      setMonSpo2("");
+      setMonUrine("");
       setMonNotes("");
       setFeedbackMsg(
         `Observasi tanda vital berhasil disimpan (Shock Index: ${res.monitoring_record.shock_index}).`
@@ -303,7 +734,7 @@ export function MonitoringSbarView({
       await onRefresh();
       setSbarVerified(false);
       setFeedbackMsg(
-        "Ringkasan eskalasi SBAR terverifikasi berhasil disimpan dan dicatat dalam Audit Log (FR-16)."
+        "Ringkasan eskalasi SBAR terverifikasi berhasil disimpan dan dicatat dalam Audit Log."
       );
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -395,13 +826,13 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header Profil Pasien & Ringkasan 2 Jalur Independen (Serasi dengan Menu Skrining) */}
-      <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+    <div className="space-y-5">
+      {/* Header Profil Pasien & Ringkasan 2 Jalur Independen */}
+      <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
             {/* Avatar Inisial Bulat Biru Besar */}
-            <div className="h-12 w-12 rounded-full bg-blue-600 text-white font-bold text-base flex items-center justify-center shadow-xs shrink-0">
+            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#2563eb] to-[#1d4ed8] text-white font-bold text-base flex items-center justify-center shadow-md shadow-blue-600/25 shrink-0">
               {admission.patient?.full_name?.charAt(0).toUpperCase() || "P"}
             </div>
 
@@ -410,13 +841,13 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 uppercase tracking-tight">
                   {admission.patient?.full_name || "NAMA PASIEN"}
                 </h2>
-                <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                <span className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
                   RM {admission.patient?.mrn || "-"}
                 </span>
-                <span className="rounded bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 px-2 py-0.5 text-xs font-bold">
+                <span className="rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 px-2 py-0.5 text-xs font-mono font-semibold">
                   {admission.admission_code}
                 </span>
-                <span className="rounded bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   ADMISI AKTIF
                 </span>
@@ -435,9 +866,9 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
                 </span>
                 <span>•</span>
                 <span>
-                  Ruang Rawat:{" "}
+                  Pasien Dari:{" "}
                   <strong className="text-slate-700 dark:text-slate-300 font-semibold">
-                    {admission.unit?.name || "Kamar Bersalin (VK)"}
+                    {isRajalAdmission(admission) ? "Rawat Jalan" : "IGD"}
                   </strong>
                 </span>
               </div>
@@ -445,59 +876,59 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-slate-800/40 px-3 py-2 text-center shadow-2xs">
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2 text-center shadow-2xs">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 Kategori Preeklamsia (PE)
               </div>
               <div className="mt-1 flex justify-center">
                 <RiskCategoryBadge category={latestPe?.category} size="sm" />
               </div>
             </div>
-            <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-slate-800/40 px-3 py-2 text-center shadow-2xs">
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2 text-center shadow-2xs">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 Kategori Risiko HPP (4T)
               </div>
               <div className="mt-1 flex justify-center">
                 <RiskCategoryBadge category={latestHpp?.category} size="sm" />
               </div>
             </div>
-            <div className="rounded-xl border-2 border-rose-300 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 px-3.5 py-2 text-center shadow-2xs">
-              <div className="text-[10px] font-black uppercase tracking-wider text-rose-800 dark:text-rose-300">
-                Perdarahan Kumulatif (FR-15)
+            <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/30 px-3.5 py-2 text-center shadow-2xs">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                Perdarahan Kumulatif
               </div>
-              <div className="text-sm font-black text-rose-900 dark:text-rose-100 mt-0.5">
+              <div className="text-sm font-mono font-bold text-rose-800 dark:text-rose-100 mt-0.5">
                 {cumulativeBloodLoss} mL
               </div>
             </div>
           </div>
         </div>
 
-        {/* Sub-navigation Tabs (Identik dengan Menu Skrining) */}
-        <div className="flex flex-wrap gap-2.5 pt-3.5 border-t border-blue-100 dark:border-blue-900/60">
+        {/* Sub-navigation Tabs */}
+        <div className="flex flex-wrap gap-2 pt-3.5 border-t border-slate-100 dark:border-slate-800">
           {[
             {
-              id: "CHECKLIST",
-              label: `Checklist Kesiapan & Alert (${alertsList.filter((a) => a.status !== "RESOLVED").length})`,
-              icon: ClipboardCheck,
-            },
-            {
-              id: "BLOOD_LOSS",
-              label: `Kehilangan Darah Kumulatif (${cumulativeBloodLoss} mL)`,
-              icon: Droplets,
-            },
-            {
               id: "VITALS",
-              label: `Monitoring Tanda Vital & Shock Index (${monitoringList.length})`,
+              label: `Monitoring TTV & Shock Index (${monitoringList.length})`,
               icon: Activity,
             },
             {
+              id: "BLOOD_LOSS",
+              label: `Kehilangan Darah (${cumulativeBloodLoss} mL)`,
+              icon: Droplets,
+            },
+            {
+              id: "CHECKLIST",
+              label: `Checklist & Alert (${alertsList.filter((a) => a.status !== "RESOLVED").length})`,
+              icon: ClipboardCheck,
+            },
+            {
               id: "SBAR",
-              label: `Komunikasi Eskalasi SBAR (${sbarList.length})`,
+              label: `Eskalasi SBAR (${sbarList.length})`,
               icon: MessageSquareWarning,
             },
             {
               id: "HISTORY",
-              label: `Riwayat Skrining & Cetak Simulasi (${resultsHistory.length})`,
+              label: `Riwayat Skrining (${resultsHistory.length})`,
               icon: History,
             },
           ].map((t) => {
@@ -508,10 +939,10 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
                 key={t.id}
                 type="button"
                 onClick={() => setSubTab(t.id as any)}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all duration-200 active:scale-95 cursor-pointer ${
                   active
-                    ? "bg-blue-600 text-white shadow-xs font-black"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    ? "bg-[#1d4ed8] text-white shadow-sm shadow-blue-600/25"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-slate-700"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -537,7 +968,7 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
       {subTab === "CHECKLIST" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* 1. Daftar Alert Episode Ini */}
-          <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="h-6 w-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                 1
@@ -650,7 +1081,7 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
           </div>
 
           {/* 2. Daftar Checklist Kesiapan Fasilitas (FR-13) */}
-          <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="h-6 w-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                 2
@@ -745,7 +1176,7 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
       {/* TAB 2: KEHILANGAN DARAH OBJEKTIF KUMULATIF (FR-15 & Bab 12) */}
       {subTab === "BLOOD_LOSS" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-1 rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div className="lg:col-span-1 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="h-6 w-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                 1
@@ -766,9 +1197,11 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
                 </label>
                 <input
                   type="number"
+                  min={1}
                   value={blVolume}
-                  onChange={(e) => setBlVolume(Number(e.target.value))}
-                  className="w-full rounded-xl border border-blue-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 px-3 py-2 font-bold text-sm text-slate-900 dark:text-slate-100"
+                  onChange={(e) => setBlVolume(e.target.value)}
+                  placeholder="Contoh: 150"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 px-3 py-2 font-mono font-bold text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:bg-white"
                 />
               </div>
               <div>
@@ -857,7 +1290,7 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
             </div>
           </div>
 
-          <div className="lg:col-span-2 rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div className="lg:col-span-2 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-4">
             <div className="flex items-center justify-between border-b border-blue-100 dark:border-blue-900/60 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
@@ -966,55 +1399,57 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
         </div>
       )}
 
-      {/* TAB 3: MONITORING TANDA VITAL & SHOCK INDEX (FR-14) */}
+      {/* TAB 3: MONITORING TANDA VITAL & SHOCK INDEX */}
       {subTab === "VITALS" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-1 rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-3.5 text-xs">
+          <div className="lg:col-span-1 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-3.5 text-xs">
             <div className="flex items-center gap-2.5">
-              <div className="h-6 w-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                1
+              <div className="h-7 w-7 rounded-xl bg-[#1d4ed8] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm shadow-blue-600/25">
+                <Activity className="h-4 w-4" />
               </div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-                <Activity className="h-4 w-4 text-blue-600" />
-                <span>Input Observasi Tanda Vital</span>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                Input Observasi Tanda Vital (TTV)
               </h3>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Perekaman berkala tanda vital ibu, tonus uterus, dan refleks patela.
+              Perekaman berkala TTV ibu, SpO₂, produksi urin, tonus uterus, dan refleks patela.
             </p>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  TD Sistolik (mmHg)
+                  TD Sistolik (mmHg) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
                   value={monSbp}
-                  onChange={(e) => setMonSbp(Number(e.target.value))}
-                  className="w-full rounded-xl border border-blue-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 px-2.5 py-1.5 font-bold text-slate-900 dark:text-slate-100"
+                  onChange={(e) => setMonSbp(e.target.value)}
+                  placeholder="Contoh: 120"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 font-mono font-bold text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:bg-white"
                 />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  TD Diastolik (mmHg)
+                  TD Diastolik (mmHg) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
                   value={monDbp}
-                  onChange={(e) => setMonDbp(Number(e.target.value))}
-                  className="w-full rounded-xl border border-blue-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 px-2.5 py-1.5 font-bold text-slate-900 dark:text-slate-100"
+                  onChange={(e) => setMonDbp(e.target.value)}
+                  placeholder="Contoh: 80"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 font-mono font-bold text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:bg-white"
                 />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Nadi / HR (x/mnt)
+                  Nadi / HR (x/mnt) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
                   value={monHr}
-                  onChange={(e) => setMonHr(Number(e.target.value))}
-                  className="w-full rounded-xl border border-blue-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 px-2.5 py-1.5 font-bold text-slate-900 dark:text-slate-100"
+                  onChange={(e) => setMonHr(e.target.value)}
+                  placeholder="Contoh: 84"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 font-mono font-bold text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:bg-white"
                 />
               </div>
               <div>
@@ -1024,8 +1459,9 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
                 <input
                   type="number"
                   value={monRr}
-                  onChange={(e) => setMonRr(Number(e.target.value))}
-                  className="w-full rounded-xl border border-blue-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 px-2.5 py-1.5 text-slate-900 dark:text-slate-100"
+                  onChange={(e) => setMonRr(e.target.value)}
+                  placeholder="Contoh: 20"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 font-mono text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:bg-white"
                 />
               </div>
               <div>
@@ -1036,19 +1472,35 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
                   type="number"
                   step="0.1"
                   value={monTemp}
-                  onChange={(e) => setMonTemp(Number(e.target.value))}
-                  className="w-full rounded-xl border border-blue-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 px-2.5 py-1.5 text-slate-900 dark:text-slate-100"
+                  onChange={(e) => setMonTemp(e.target.value)}
+                  placeholder="Contoh: 36.7"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 font-mono text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:bg-white"
                 />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Diuresis Urin (mL/jam)
+                  SpO₂ (%)
+                </label>
+                <input
+                  type="number"
+                  min={50}
+                  max={100}
+                  value={monSpo2}
+                  onChange={(e) => setMonSpo2(e.target.value)}
+                  placeholder="Contoh: 99"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 font-mono text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:bg-white"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Diuresis / Produksi Urin (mL/jam)
                 </label>
                 <input
                   type="number"
                   value={monUrine}
-                  onChange={(e) => setMonUrine(Number(e.target.value))}
-                  className="w-full rounded-xl border border-blue-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 px-2.5 py-1.5 text-slate-900 dark:text-slate-100"
+                  onChange={(e) => setMonUrine(e.target.value)}
+                  placeholder="Target aman MgSO4: ≥ 30 mL/jam (misal: 50)"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-2.5 py-1.5 font-mono text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:bg-white"
                 />
               </div>
             </div>
@@ -1059,7 +1511,7 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
               <select
                 value={monTonus}
                 onChange={(e) => setMonTonus(e.target.value as any)}
-                className="w-full rounded-xl border border-blue-200 dark:border-slate-700 px-2.5 py-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
               >
                 <option value="KERAS_BAIK">Keras / Kontraksi Baik</option>
                 <option value="LEMBIK_ATONIA">
@@ -1077,7 +1529,7 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
               <select
                 value={monReflex}
                 onChange={(e) => setMonReflex(e.target.value as any)}
-                className="w-full rounded-xl border border-blue-200 dark:border-slate-700 px-2.5 py-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
               >
                 <option value="NORMAL_POSITIF">Normal Positif (+)</option>
                 <option value="HIPERREFLEKSIA">Hiperrefleksia (++)</option>
@@ -1096,85 +1548,132 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
                 value={monNotes}
                 onChange={(e) => setMonNotes(e.target.value)}
                 placeholder="Catatan kondisi ibu & tindakan..."
-                className="w-full rounded-xl border border-blue-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-slate-900 dark:text-slate-100"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-slate-900 dark:text-slate-100"
               />
             </div>
             <button
               type="button"
               onClick={handleAddVitalMonitoring}
               disabled={submitting}
-              className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2.5 font-bold text-xs text-white shadow-md shadow-blue-600/20 active:scale-95 transition-all"
+              className="w-full rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] px-4 py-2.5 font-bold text-xs text-white shadow-md shadow-blue-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
             >
-              Simpan Rekaman Monitoring
+              Simpan Rekaman TTV
             </button>
           </div>
 
-          <div className="lg:col-span-2 rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-blue-100 dark:border-blue-900/60 pb-3">
+          <div className="lg:col-span-2 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                  Riwayat Monitoring Tanda Vital, Tonus Uterus & Shock Index
+                  Riwayat Monitoring TTV, Tonus Uterus &amp; Shock Index
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Target: TDS &lt; 140/90 mmHg | Shock Index (HR / TDS) aman &lt; 0.9 | Tonus keras
+                  Target: TD &lt; 140/90 mmHg · Shock Index &lt; 0.9 · SpO₂ ≥ 95% · Urin ≥ 30 mL/jam
                 </p>
               </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-blue-100 dark:border-slate-800 bg-blue-50/40 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-bold">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-bold">
                     <th className="py-2.5 px-3">Waktu</th>
                     <th className="py-2.5 px-3">TD (mmHg)</th>
-                    <th className="py-2.5 px-3">Nadi & RR</th>
+                    <th className="py-2.5 px-3">Nadi &amp; RR</th>
+                    <th className="py-2.5 px-3">Suhu &amp; SpO₂</th>
+                    <th className="py-2.5 px-3">Urin</th>
                     <th className="py-2.5 px-3">Shock Index</th>
-                    <th className="py-2.5 px-3">Tonus & Refleks</th>
+                    <th className="py-2.5 px-3">Tonus &amp; Refleks</th>
                     <th className="py-2.5 px-3">Catatan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {monitoringList.map((m) => (
-                    <tr
-                      key={m.monitoring_id}
-                      className={
-                        m.shock_index >= 0.9 ||
-                        m.uterine_tonus === "LEMBIK_ATONIA"
-                          ? "bg-rose-50/60 dark:bg-rose-950/30"
-                          : ""
-                      }
-                    >
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                        {new Date(m.observation_time).toLocaleTimeString(
-                          "id-ID",
-                          {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          }
-                        )}
+                  {monitoringList.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-slate-400">
+                        Belum ada rekaman observasi TTV untuk pasien ini.
                       </td>
-                      <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100">
-                        {m.systolic}/{m.diastolic}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">
-                        HR {m.heart_rate} • RR {m.respiratory_rate}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`rounded px-2 py-0.5 font-bold ${
-                            m.shock_index >= 0.9
-                              ? "bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200"
-                              : "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200"
-                          }`}
-                        >
-                          {m.shock_index}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">
-                        {m.uterine_tonus} • Patella: {m.patellar_reflex || "-"}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{m.notes}</td>
                     </tr>
-                  ))}
+                  ) : (
+                    monitoringList.map((m) => {
+                      const lowUrine =
+                        m.urine_output_ml_per_hour !== undefined &&
+                        m.urine_output_ml_per_hour < 30;
+                      const lowSpo2 =
+                        m.spo2_percent !== undefined && m.spo2_percent < 95;
+                      const fever =
+                        m.temperature_c !== undefined && m.temperature_c >= 38;
+                      return (
+                        <tr
+                          key={m.monitoring_id}
+                          className={
+                            m.shock_index >= 0.9 ||
+                            m.uterine_tonus === "LEMBIK_ATONIA" ||
+                            lowUrine ||
+                            lowSpo2
+                              ? "bg-rose-50/60 dark:bg-rose-950/30"
+                              : ""
+                          }
+                        >
+                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                            {new Date(m.observation_time).toLocaleTimeString(
+                              "id-ID",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              }
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                            {m.systolic}/{m.diastolic}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            HR {m.heart_rate} · RR {m.respiratory_rate ?? "-"}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                            <span className={fever ? "text-rose-600 font-bold" : "text-slate-700 dark:text-slate-300"}>
+                              {m.temperature_c !== undefined ? `${m.temperature_c}°C` : "-"}
+                            </span>
+                            {" · "}
+                            <span className={lowSpo2 ? "text-rose-600 font-bold" : "text-slate-700 dark:text-slate-300"}>
+                              {m.spo2_percent !== undefined ? `${m.spo2_percent}%` : "-"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                            {m.urine_output_ml_per_hour !== undefined ? (
+                              <span
+                                className={
+                                  lowUrine
+                                    ? "rounded px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 font-bold"
+                                    : "text-slate-700 dark:text-slate-300"
+                                }
+                              >
+                                {m.urine_output_ml_per_hour} mL/j
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`rounded px-2 py-0.5 font-mono font-bold ${
+                                m.shock_index >= 0.9
+                                  ? "bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200"
+                                  : "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200"
+                              }`}
+                            >
+                              {m.shock_index}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">
+                            {m.uterine_tonus} · Patella: {m.patellar_reflex || "-"}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
+                            {m.notes || "-"}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1185,7 +1684,7 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
       {/* TAB 4: KOMUNIKASI ESKALASI SBAR TERVERIFIKASI (FR-16 & Bab 8) */}
       {subTab === "SBAR" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="h-6 w-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                 1
@@ -1323,7 +1822,7 @@ _Dilaporkan via SIGAP Clinical Risk System_`;
             </div>
           </div>
 
-          <div className="rounded-2xl border-2 border-blue-400/90 dark:border-blue-600 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="h-6 w-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                 2

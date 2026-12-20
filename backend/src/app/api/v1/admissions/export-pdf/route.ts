@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, resolveRequestUser } from "@/lib/store";
+import { getDbAsync } from "@/lib/store";
 import { generateClinicalSummaryPdf } from "@/lib/clinical-summary-pdf";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function GET(req: NextRequest) {
   try {
-    const db = getDb();
+    const db = await getDbAsync();
     const { searchParams } = new URL(req.url);
     const admissionId = searchParams.get("admission_id") || searchParams.get("id");
 
@@ -37,7 +40,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const db = getDb();
+    const db = await getDbAsync();
     const body = await req.json().catch(() => ({}));
     const admissionId = body.admission_id || body.id;
 

@@ -526,48 +526,29 @@ export default function SigapApplicationPage() {
           )}
 
           {/* 4. MONITORING, KEHILANGAN DARAH KUMULATIF, CHECKLIST, ALERT & SBAR */}
-          {activeNav === "MONITORING_SBAR" &&
-            (selectedAdmission ? (
+          {activeNav === "MONITORING_SBAR" && (() => {
+            const activeAdmissionsList = (admissions || []).filter(
+              (a) => a.status !== "CLOSED"
+            );
+            const activeSelectedAdmission = activeAdmissionsList.find(
+              (a) => a.admission_id === selectedAdmissionId
+            );
+
+            return (
               <MonitoringSbarView
-                key={`mon-${selectedAdmission.admission_id}`}
-                admission={selectedAdmission}
+                admission={activeSelectedAdmission}
+                activeAdmissions={activeAdmissionsList}
+                onSelectAdmission={(admId) => setSelectedAdmissionId(admId)}
                 db={db}
                 activeProtocol={activeProtocol}
                 currentUserId={currentUserId}
                 currentUserRole={currentUser.role_id}
                 onRefresh={fetchBootstrap}
+                onNavigateToMaster={() => setActiveNav("PATIENT_MASTER")}
+                onNavigateToRegistration={() => setActiveNav("PATIENT_REGISTRATION")}
               />
-            ) : (
-              <div className="rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-2xs space-y-3">
-                <Activity className="h-8 w-8 text-indigo-600 mx-auto" />
-                <h3 className="text-sm font-bold text-zinc-900">
-                  Belum Ada Episode Admisi Pasien Aktif untuk Monitoring & SBAR
-                </h3>
-                <p className="text-xs text-zinc-500 max-w-md mx-auto">
-                  Silakan daftarkan pasien terlebih dahulu di menu{" "}
-                  <strong>1. Pendaftaran Pasien</strong> lalu buat episode
-                  admisi di menu <strong>2. Input Episode Admisi</strong>.
-                </p>
-                <div className="flex items-center justify-center gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav("PATIENT_MASTER")}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 px-4 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-50"
-                  >
-                    <Users className="h-3.5 w-3.5 text-blue-600" />
-                    <span>Master Pasien</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav("PATIENT_REGISTRATION")}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-700 shadow-md shadow-blue-500/20"
-                  >
-                    <ClipboardPlus className="h-3.5 w-3.5" />
-                    <span>Pendaftaran Pasien Masuk</span>
-                  </button>
-                </div>
-              </div>
-            ))}
+            );
+          })()}
 
           {/* 5. LAPORAN AUDIT MUTU & EVALUASI PENELITIAN (BAB 14) */}
           {activeNav === "REPORTS_RESEARCH" && (
