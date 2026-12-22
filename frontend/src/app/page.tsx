@@ -342,25 +342,46 @@ export default function SigapApplicationPage() {
 
   if (loading && !data) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0b1329] text-white p-6">
-        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0f172a] p-8 text-center space-y-4 shadow-2xl">
-          <div className="h-10 w-10 mx-auto rounded-full border-4 border-blue-500 border-t-transparent animate-spin" />
+      <div className="relative min-h-screen flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#f3f7ff] via-white to-[#e8f0fe] dark:from-[#07112b] dark:via-[#0b1838] dark:to-[#0e204c] p-6">
+        {/* Aksen cahaya latar lembut */}
+        <div className="pointer-events-none absolute -top-28 -right-28 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -left-28 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl" />
+
+        <div className="relative w-full max-w-md rounded-3xl border border-blue-200/80 dark:border-blue-900/70 bg-white/95 dark:bg-[#0c183a]/95 p-8 text-center shadow-[0_20px_50px_rgba(29,78,216,0.12)] backdrop-blur-md space-y-6">
+          {/* Logo & Animasi Pulse SIGAP */}
+          <div className="relative mx-auto flex h-20 w-20 items-center justify-center">
+            <span className="absolute inset-0 rounded-2xl bg-blue-500/15 animate-ping" />
+            <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border border-blue-200/80 bg-white p-2.5 shadow-lg shadow-blue-600/15">
+              <img
+                src="/logo.png"
+                alt="Logo SIGAP"
+                className="h-full w-full object-contain"
+              />
+            </div>
+          </div>
+
+          {/* Identitas & Status Ramah Pengguna */}
           <div className="space-y-1.5">
-            <h3 className="text-sm font-bold text-slate-100">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/70 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+              SIGAP Obstetri
+            </div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
               Memuat Sistem SIGAP...
             </h3>
-            <p className="text-xs text-slate-400">
-              Menghubungkan ke Backend API: <span className="font-mono text-blue-400">{API_BASE_URL}</span>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Menyiapkan data klinis, protokol skrining &amp; ruang pelayanan.
             </p>
           </div>
-          <div className="pt-3 border-t border-slate-800/80 text-[11px] text-slate-500">
-            {API_BASE_URL.includes("localhost") ? (
-              <>
-                Jika proses ini memakan waktu, pastikan Backend API berjalan di port 4000 (<code className="font-mono bg-slate-900 px-1 py-0.5 rounded text-slate-400">npm run dev:backend</code> atau <code className="font-mono bg-slate-900 px-1 py-0.5 rounded text-slate-400">npm run dev</code>).
-              </>
-            ) : (
-              <>Menghubungkan ke server Backend di <span className="font-mono text-blue-400">{API_BASE_URL}</span></>
-            )}
+
+          {/* Progress Bar Halus */}
+          <div className="space-y-2.5">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-blue-100 dark:bg-slate-800">
+              <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#1d4ed8] via-blue-500 to-indigo-500 animate-pulse" />
+            </div>
+            <div className="inline-flex items-center justify-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Menghubungkan ke server layanan klinis...</span>
+            </div>
           </div>
         </div>
       </div>

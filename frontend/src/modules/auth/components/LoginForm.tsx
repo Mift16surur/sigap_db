@@ -179,7 +179,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
       </div>
 
       <div className="text-center pt-8 text-xs text-[#94a3b8]">
-        Sistem Skrining Rawat Inap Terintegrasi • Versi 2026.1
+        Sistem Skrining Preeklampsia Terintegrasi • Versi 2026.1
       </div>
     </div>
   );
